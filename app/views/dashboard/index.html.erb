@@ -1,0 +1,124 @@
+<% content_for(:title, "Trang chủ - Nihongo App") %>
+
+<div class="row mb-4">
+  <div class="col">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <h2 class="fw-bold">Xin chào, <%= current_user.username %>!</h2>
+        <p class="text-muted mb-0">Chào mừng bạn quay lại với việc học tiếng Nhật.</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-lg"
+              data-bs-toggle="modal" data-bs-target="#aiChatModal"
+              onclick="openAiChatGeneral()">
+        <span class="me-1">&#129302;</span> Hỏi AI
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body text-center">
+        <h3 class="text-primary fw-bold"><%= current_user.word_lists.count %></h3>
+        <p class="text-muted mb-0">Danh sách từ</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body text-center">
+        <h3 class="text-success fw-bold"><%= current_user.words.count %></h3>
+        <p class="text-muted mb-0">Tổng số từ</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body text-center">
+        <h3 class="text-warning fw-bold"><%= current_user.words.where(star: 4).count %></h3>
+        <p class="text-muted mb-0">Từ đã thuộc (4 sao)</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- General Note Section -->
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Ghi chú chung</h5>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-toggle-target="generalNoteEdit"
+                onclick="document.getElementById('generalNoteEdit').classList.toggle('d-none'); document.getElementById('generalNoteDisplay').classList.toggle('d-none');">
+          Chỉnh sửa
+        </button>
+      </div>
+      <div class="card-body">
+        <!-- Display Mode -->
+        <div id="generalNoteDisplay">
+          <% if current_user.general_note.present? %>
+            <div class="rendered-note"><%= simple_format(current_user.general_note) %></div>
+          <% else %>
+            <p class="text-muted fst-italic">Chưa có ghi chú nào. Bấm "Chỉnh sửa" để thêm ghi chú.</p>
+          <% end %>
+        </div>
+
+        <!-- Edit Mode (hidden by default) -->
+        <div id="generalNoteEdit" class="d-none">
+          <%= form_with url: update_general_note_path, method: :patch do |f| %>
+            <div class="mb-3">
+              <%= f.text_area :general_note, value: current_user.general_note, class: "form-control", rows: 6, placeholder: "Ghi chú của bạn..." %>
+            </div>
+            <div class="d-flex gap-2">
+              <%= f.submit "Lưu ghi chú", class: "btn btn-success btn-sm" %>
+              <button type="button" class="btn btn-outline-secondary btn-sm"
+                      onclick="document.getElementById('generalNoteEdit').classList.add('d-none'); document.getElementById('generalNoteDisplay').classList.remove('d-none');">
+                Hủy
+              </button>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Links - Word Lists -->
+<div class="row">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Danh sách từ của bạn</h5>
+        <%= link_to "Xem tất cả", word_lists_path, class: "btn btn-outline-primary btn-sm" %>
+      </div>
+      <div class="card-body">
+        <% if current_user.word_lists.any? %>
+          <div class="row g-3">
+            <% current_user.word_lists.order(updated_at: :desc).limit(6).each do |list| %>
+              <div class="col-md-4 col-sm-6">
+                <%= link_to word_list_path(list), class: "text-decoration-none" do %>
+                  <div class="card border h-100 hover-shadow">
+                    <div class="card-body">
+                      <h6 class="card-title text-dark fw-semibold"><%= list.name %></h6>
+                      <p class="card-text text-muted small mb-1"><%= list.words.count %> từ</p>
+                      <p class="card-text text-muted small mb-0">
+                        Cập nhật: <%= list.updated_at.strftime("%d/%m/%Y") %>
+                      </p>
+                    </div>
+                  </div>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="text-center py-4">
+            <p class="text-muted mb-3">Bạn chưa có danh sách từ nào.</p>
+            <%= link_to "Tạo danh sách đầu tiên", new_word_list_path, class: "btn btn-primary" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,159 @@
+<% content_for(:title, "#{@word_list.name} - Nihongo App") %>
+
+<!-- List Header -->
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h2 class="fw-bold mb-1"><%= @word_list.name %></h2>
+    <% if @word_list.description.present? %>
+      <p class="text-muted mb-0"><%= @word_list.description %></p>
+    <% end %>
+    <small class="text-muted"><%= @word_list.words.count %> từ | Tạo: <%= @word_list.created_at.strftime("%d/%m/%Y") %></small>
+  </div>
+  <div class="d-flex gap-1">
+    <%= link_to "Sửa", edit_word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
+    <%= link_to "Quay lại", word_lists_path, class: "btn btn-outline-secondary btn-sm" %>
+  </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-2">
+      <%= link_to new_word_list_word_path(@word_list), class: "btn btn-primary btn-sm" do %>
+        + Thêm từ
+      <% end %>
+
+      <!-- Import Excel -->
+      <label class="btn btn-outline-success btn-sm mb-0" for="importExcelInput">Import Excel</label>
+      <%= form_with url: import_excel_word_list_path(@word_list), method: :post, multipart: true, class: "d-none", id: "importExcelForm" do |f| %>
+        <%= f.file_field :file, id: "importExcelInput", accept: ".xlsx", class: "d-none", onchange: "this.form.requestSubmit()" %>
+      <% end %>
+
+      <%= link_to "Export Excel", export_excel_word_list_path(@word_list), class: "btn btn-outline-info btn-sm" %>
+      <%= button_to "Xáo trộn", shuffle_word_list_path(@word_list), method: :post, class: "btn btn-outline-warning btn-sm", form_class: "d-inline" %>
+      <%= link_to flashcards_word_list_path(@word_list), class: "btn btn-success btn-sm" do %>
+        Flash Card
+      <% end %>
+      <%= link_to quiz_word_list_path(@word_list), class: "btn btn-info btn-sm text-white" do %>
+        Trắc nghiệm
+      <% end %>
+      <%= link_to practice_translation_word_list_path(@word_list), class: "btn btn-secondary btn-sm" do %>
+        Luyện dịch
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <%= form_with url: word_list_path(@word_list), method: :get, class: "row g-2 align-items-end" do |f| %>
+      <div class="col-md-3">
+        <label class="form-label small text-muted">Tìm kiếm</label>
+        <%= f.text_field :q, value: params[:q], class: "form-control form-control-sm", placeholder: "Từ, phiên âm, nghĩa..." %>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted">Lọc theo sao</label>
+        <%= f.select :star, options_for_select([["Tất cả", ""], ["1 sao", 1], ["2 sao", 2], ["3 sao", 3], ["4 sao", 4]], params[:star]), {}, class: "form-select form-select-sm" %>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted">Lọc theo loại</label>
+        <%= f.select :word_type, options_for_select([["Tất cả", ""], ["Từ vựng", "vocabulary"], ["Kanji", "kanji"], ["Ngữ pháp", "grammar"]], params[:word_type]), {}, class: "form-select form-select-sm" %>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted">Sắp xếp</label>
+        <%= f.select :sort, options_for_select([["Mặc định", "default"], ["Ngày tạo", "date"], ["Thứ tự", "display_order"]], params[:sort]), {}, class: "form-select form-select-sm" %>
+      </div>
+      <div class="col-md-3">
+        <div class="d-flex gap-1">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc</button>
+          <%= link_to "Xóa bộ lọc", word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<!-- Words Table -->
+<% if @words.any? %>
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead class="table-light">
+          <tr>
+            <th style="width: 5%;">#</th>
+            <th style="width: 15%;">Từ</th>
+            <th style="width: 12%;">Phiên âm</th>
+            <th style="width: 15%;">Nghĩa</th>
+            <th style="width: 18%;">Ghi chú</th>
+            <th style="width: 10%;">Sao</th>
+            <th style="width: 8%;">Loại</th>
+            <th style="width: 17%;">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @words.each_with_index do |word, index| %>
+            <tr id="word_<%= word.id %>">
+              <td class="text-muted small"><%= index + 1 %></td>
+              <td class="fw-semibold"><%= word.word %></td>
+              <td class="text-muted"><%= word.phonetic %></td>
+              <td><%= word.meaning %></td>
+              <td class="small text-muted"><%= truncate(word.note, length: 40) %></td>
+              <td>
+                <span class="star-rating" data-word-id="<%= word.id %>" data-word-list-id="<%= @word_list.id %>">
+                  <% (1..4).each do |i| %>
+                    <span class="star <%= i <= word.star ? 'active' : 'inactive' %>"
+                          data-star="<%= i %>"
+                          onclick="updateStar(<%= @word_list.id %>, <%= word.id %>, <%= i %>)"
+                          role="button"><%= i <= word.star ? "\u2605" : "\u2606" %></span>
+                  <% end %>
+                </span>
+              </td>
+              <td>
+                <%
+                  type_class = case word.word_type
+                               when "vocabulary" then "type-badge-vocabulary"
+                               when "kanji" then "type-badge-kanji"
+                               when "grammar" then "type-badge-grammar"
+                               end
+                  type_label = case word.word_type
+                               when "vocabulary" then "Từ vựng"
+                               when "kanji" then "Kanji"
+                               when "grammar" then "Ngữ pháp"
+                               end
+                %>
+                <span class="badge <%= type_class %>"><%= type_label %></span>
+              </td>
+              <td>
+                <div class="d-flex gap-1 flex-wrap">
+                  <%= link_to "Xem", word_list_word_path(@word_list, word), class: "btn btn-outline-primary btn-sm" %>
+                  <%= link_to "Sửa", edit_word_list_word_path(@word_list, word), class: "btn btn-outline-secondary btn-sm" %>
+                  <%= button_to "Xóa", word_list_word_path(@word_list, word), method: :delete,
+                      class: "btn btn-outline-danger btn-sm",
+                      form: { data: { turbo_confirm: "Bạn có chắc muốn xóa từ '#{word.word}'?" } } %>
+                  <button type="button" class="btn btn-outline-info btn-sm"
+                          data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                          onclick="openAiChat('<%= word.word %>', '<%= word.phonetic %>', '<%= word.meaning %>', '<%= word.id %>', '<%= @word_list.id %>')"
+                          title="Hỏi AI">
+                    AI
+                  </button>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% else %>
+  <div class="text-center py-5">
+    <p class="text-muted mb-3">
+      <% if params[:q].present? || params[:star].present? || params[:word_type].present? %>
+        Không tìm thấy từ nào phù hợp với bộ lọc.
+      <% else %>
+        Danh sách này chưa có từ nào.
+      <% end %>
+    </p>
+    <%= link_to "Thêm từ mới", new_word_list_word_path(@word_list), class: "btn btn-primary" %>
+  </div>
+<% end %>

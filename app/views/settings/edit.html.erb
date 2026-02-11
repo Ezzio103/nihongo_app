@@ -1,0 +1,72 @@
+<% content_for(:title, "Cài đặt - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <h2 class="fw-bold mb-4">Cài đặt</h2>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <%= form_with model: current_user, url: settings_path, method: :patch do |f| %>
+
+          <!-- Quiz Mode Selection -->
+          <div class="mb-4">
+            <h5 class="mb-3">Chế độ trắc nghiệm</h5>
+            <p class="text-muted small">Chọn cách hiển thị câu hỏi trong bài trắc nghiệm:</p>
+
+            <div class="form-check mb-3">
+              <%= f.radio_button :quiz_mode, "word_to_meaning", class: "form-check-input", id: "quiz_mode_word_to_meaning" %>
+              <label class="form-check-label" for="quiz_mode_word_to_meaning">
+                <strong>Từ &#8594; Nghĩa</strong>
+                <br>
+                <small class="text-muted">Hiển thị từ tiếng Nhật, bạn chọn nghĩa đúng</small>
+              </label>
+            </div>
+
+            <div class="form-check mb-3">
+              <%= f.radio_button :quiz_mode, "meaning_to_word", class: "form-check-input", id: "quiz_mode_meaning_to_word" %>
+              <label class="form-check-label" for="quiz_mode_meaning_to_word">
+                <strong>Nghĩa &#8594; Từ</strong>
+                <br>
+                <small class="text-muted">Hiển thị nghĩa tiếng Việt, bạn chọn từ tiếng Nhật đúng</small>
+              </label>
+            </div>
+
+            <div class="form-check mb-3">
+              <%= f.radio_button :quiz_mode, "random_mode", class: "form-check-input", id: "quiz_mode_random" %>
+              <label class="form-check-label" for="quiz_mode_random">
+                <strong>Ngẫu nhiên</strong>
+                <br>
+                <small class="text-muted">Hiển thị ngẫu nhiên giữa từ và nghĩa</small>
+              </label>
+            </div>
+          </div>
+
+          <hr>
+
+          <!-- Account Info (read-only) -->
+          <div class="mb-4">
+            <h5 class="mb-3">Thông tin tài khoản</h5>
+            <div class="mb-2">
+              <label class="form-label text-muted small">Email</label>
+              <p class="mb-0 fw-semibold"><%= current_user.email %></p>
+            </div>
+            <div class="mb-2">
+              <label class="form-label text-muted small">Tên người dùng</label>
+              <p class="mb-0 fw-semibold"><%= current_user.username %></p>
+            </div>
+            <div class="mb-0">
+              <label class="form-label text-muted small">Ngày tạo tài khoản</label>
+              <p class="mb-0 fw-semibold"><%= current_user.created_at.strftime("%d/%m/%Y") %></p>
+            </div>
+          </div>
+
+          <hr>
+
+          <div class="d-grid">
+            <%= f.submit "Lưu cài đặt", class: "btn btn-primary btn-lg" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

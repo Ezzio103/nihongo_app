@@ -1,0 +1,46 @@
+<%# Practice translation partial - can be embedded via turbo_frame %>
+<%# Usage: render "word_lists/practice_translation", word: @word, word_list: @word_list %>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body text-center">
+    <small class="text-muted">Từ hiện tại:</small>
+    <h3 class="fw-bold mb-1"><%= word.word %></h3>
+    <p class="text-muted mb-0"><%= word.phonetic %> - <%= word.meaning %></p>
+  </div>
+</div>
+
+<div class="card border-0 shadow mb-3">
+  <div class="card-header bg-primary text-white">
+    <h6 class="mb-0">Câu tiếng Việt từ AI</h6>
+  </div>
+  <div class="card-body">
+    <div class="fs-5 text-center py-3" id="practiceSentenceArea">
+      <button type="button" class="btn btn-primary" onclick="getTranslationSentence()">
+        Lấy câu mẫu từ AI
+      </button>
+    </div>
+    <div id="practiceSentence" class="fs-5 text-center py-3 d-none"></div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-header bg-white">
+    <h6 class="mb-0">Bản dịch của bạn</h6>
+  </div>
+  <div class="card-body">
+    <textarea class="form-control mb-2" rows="3" id="translationInput"
+              placeholder="Nhập bản dịch tiếng Nhật của bạn..."></textarea>
+    <button type="button" class="btn btn-success" onclick="submitTranslation()">
+      Gửi bản dịch
+    </button>
+  </div>
+</div>
+
+<div class="d-none" id="translationResult">
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white">
+      <h6 class="mb-0">Đánh giá của AI</h6>
+    </div>
+    <div class="card-body" id="translationResultContent"></div>
+  </div>
+</div>

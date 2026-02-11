@@ -1,0 +1,183 @@
+<% content_for(:title, "#{@word.word} - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <small class="text-muted"><%= link_to @word_list.name, word_list_path(@word_list), class: "text-decoration-none" %></small>
+        <h3 class="fw-bold mb-0">Chi tiết từ</h3>
+      </div>
+      <div class="d-flex gap-2">
+        <%= link_to "Sửa", edit_word_list_word_path(@word_list, @word), class: "btn btn-outline-primary btn-sm" %>
+        <%= link_to "Quay lại", word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
+      </div>
+    </div>
+
+    <!-- Word Info Card -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body text-center py-5">
+        <h1 class="display-3 fw-bold mb-2"><%= @word.word %></h1>
+        <h4 class="text-muted mb-3"><%= @word.phonetic %></h4>
+        <h3 class="text-primary mb-3"><%= @word.meaning %></h3>
+
+        <!-- Type Badge -->
+        <%
+          type_class = case @word.word_type
+                       when "vocabulary" then "type-badge-vocabulary"
+                       when "kanji"      then "type-badge-kanji"
+                       when "grammar"    then "type-badge-grammar"
+                       end
+          type_label = case @word.word_type
+                       when "vocabulary" then "Từ vựng"
+                       when "kanji"      then "Kanji"
+                       when "grammar"    then "Ngữ pháp"
+                       end
+        %>
+        <span class="badge <%= type_class %> fs-6 mb-3"><%= type_label %></span>
+
+        <!-- Star Rating (clickable) -->
+        <div class="mt-2" id="word_<%= @word.id %>">
+          <span class="star-rating fs-3">
+            <% (1..4).each do |i| %>
+              <span class="star <%= i <= @word.star ? 'active' : 'inactive' %>"
+                    onclick="updateStar(<%= @word_list.id %>, <%= @word.id %>, <%= i %>)"
+                    role="button"><%= i <= @word.star ? "\u2605" : "\u2606" %></span>
+            <% end %>
+          </span>
+          <br>
+          <small class="text-muted">Bấm vào sao để thay đổi mức độ thuộc</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Note Section -->
+    <div class="card border-0 shadow-sm mb-4" id="wordNoteSection">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Ghi chú</h5>
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="toggleWordNoteEdit()">
+          Chỉnh sửa
+        </button>
+      </div>
+      <div class="card-body">
+        <!-- Display Mode -->
+        <div id="wordNoteDisplay">
+          <% if @word.note.present? %>
+            <div class="rendered-note"><%= simple_format(@word.note) %></div>
+          <% else %>
+            <p class="text-muted fst-italic">Chưa có ghi chú. Bấm "Chỉnh sửa" để thêm.</p>
+          <% end %>
+        </div>
+
+        <!-- Edit Mode -->
+        <div class="d-none" id="wordNoteEdit">
+          <div class="mb-2">
+            <textarea class="form-control" rows="6" id="wordNoteTextarea"><%= @word.note %></textarea>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-success btn-sm" onclick="saveWordNote()">
+              Lưu ghi chú
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleWordNoteEdit()">
+              Hủy
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Actions -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white">
+        <h5 class="mb-0">Hỏi AI</h5>
+      </div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm"
+                  data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                  onclick="openAiChat('<%= j @word.word %>', '<%= j @word.phonetic.to_s %>', '<%= j @word.meaning.to_s %>', '<%= @word.id %>', '<%= @word_list.id %>'); quickAiAction('explain')">
+            Giải thích
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm"
+                  data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                  onclick="openAiChat('<%= j @word.word %>', '<%= j @word.phonetic.to_s %>', '<%= j @word.meaning.to_s %>', '<%= @word.id %>', '<%= @word_list.id %>'); quickAiAction('example')">
+            Cho ví dụ
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm"
+                  data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                  onclick="openAiChat('<%= j @word.word %>', '<%= j @word.phonetic.to_s %>', '<%= j @word.meaning.to_s %>', '<%= @word.id %>', '<%= @word_list.id %>'); quickAiAction('sample_note')">
+            Lấy note mẫu
+          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm"
+                  data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                  onclick="openAiChat('<%= j @word.word %>', '<%= j @word.phonetic.to_s %>', '<%= j @word.meaning.to_s %>', '<%= @word.id %>', '<%= @word_list.id %>'); quickAiAction('practice')">
+            Luyện dịch
+          </button>
+          <button type="button" class="btn btn-outline-info btn-sm"
+                  data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                  onclick="openAiChat('<%= j @word.word %>', '<%= j @word.phonetic.to_s %>', '<%= j @word.meaning.to_s %>', '<%= @word.id %>', '<%= @word_list.id %>')">
+            Hỏi tự do
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Meta Info -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="row text-muted small">
+          <div class="col-6">
+            <strong>Ngày tạo:</strong> <%= @word.created_at.strftime("%d/%m/%Y %H:%M") %>
+          </div>
+          <div class="col-6">
+            <strong>Cập nhật:</strong> <%= @word.updated_at.strftime("%d/%m/%Y %H:%M") %>
+          </div>
+          <div class="col-6 mt-1">
+            <strong>Thứ tự hiển thị:</strong> <%= @word.display_order %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleWordNoteEdit() {
+    document.getElementById('wordNoteDisplay').classList.toggle('d-none');
+    document.getElementById('wordNoteEdit').classList.toggle('d-none');
+  }
+
+  async function saveWordNote() {
+    const newNote = document.getElementById('wordNoteTextarea').value;
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+    try {
+      const response = await fetch('<%= update_note_word_list_word_path(@word_list, @word) %>', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ note: newNote })
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        // Update display
+        const display = document.getElementById('wordNoteDisplay');
+        if (newNote.trim()) {
+          display.innerHTML = '<div class="rendered-note">' + newNote.replace(/\n/g, '<br>') + '</div>';
+        } else {
+          display.innerHTML = '<p class="text-muted fst-italic">Chưa có ghi chú. Bấm "Chỉnh sửa" để thêm.</p>';
+        }
+        toggleWordNoteEdit();
+        alert('Đã lưu ghi chú!');
+      } else {
+        alert('Lỗi khi lưu: ' + (data.errors || []).join(', '));
+      }
+    } catch (error) {
+      alert('Lỗi kết nối khi lưu.');
+    }
+  }
+</script>

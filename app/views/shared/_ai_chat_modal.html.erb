@@ -1,0 +1,75 @@
+<!-- AI Chat Modal -->
+<div class="modal fade" id="aiChatModal" tabindex="-1" aria-labelledby="aiChatModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <!-- Header -->
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title" id="aiChatModalLabel">
+          <span class="me-2">&#129302;</span> Trợ lý AI
+          <small class="ms-2 fw-normal" id="aiChatContext"></small>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+
+      <!-- Body -->
+      <div class="modal-body">
+        <!-- Quick Action Buttons -->
+        <div class="mb-3" id="aiQuickActions">
+          <p class="text-muted small mb-2">Chọn hành động nhanh:</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickAiAction('explain')">
+              Giải thích
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickAiAction('example')">
+              Cho ví dụ
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickAiAction('sample_note')">
+              Lấy note mẫu
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickAiAction('practice')">
+              Luyện dịch
+            </button>
+            <button type="button" class="btn btn-outline-info btn-sm" onclick="quickAiAction('free')">
+              Hỏi tự do
+            </button>
+          </div>
+        </div>
+
+        <hr>
+
+        <!-- Chat Messages Area -->
+        <div class="ai-chat-messages border rounded p-3 bg-white mb-3" id="aiChatMessages">
+          <div class="text-center text-muted py-4">
+            <p>Bắt đầu hỏi AI về từ vựng tiếng Nhật!</p>
+            <small>Chọn hành động nhanh ở trên hoặc nhập câu hỏi bên dưới.</small>
+          </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="input-group">
+          <input type="text" class="form-control" placeholder="Nhập câu hỏi của bạn..."
+                 id="aiChatInput">
+          <button class="btn btn-primary" type="button" onclick="var msg=document.getElementById('aiChatInput').value.trim(); if(msg){sendAiMessage(msg); document.getElementById('aiChatInput').value='';}">
+            Gửi
+          </button>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer justify-content-between">
+        <div>
+          <button type="button" class="btn btn-success btn-sm" id="aiSaveBtn" onclick="saveAiToNote()" disabled>
+            Lưu vào Note
+          </button>
+          <small class="text-muted ms-2">Chọn các tin nhắn để lưu</small>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+      </div>
+
+      <!-- Hidden fields for context -->
+      <input type="hidden" id="aiChatWordId" value="">
+      <input type="hidden" id="aiChatWordText" value="">
+      <input type="hidden" id="aiChatWordListId" value="">
+    </div>
+  </div>
+</div>

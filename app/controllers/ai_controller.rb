@@ -1,0 +1,98 @@
+class AiController < ApplicationController
+  before_action :require_login
+
+  # POST /ai/chat
+  def chat
+    messages = params[:messages] || []
+    context_word = params[:context_word]
+
+    if messages.blank? && params[:message].blank?
+      render json: { success: false, error: "Tin nhắn không được để trống." }, status: :unprocessable_entity
+      return
+    end
+
+    # Nếu gửi message đơn lẻ, chuyển thành mảng
+    if params[:message].present?
+      messages = [{ role: "user", content: params[:message] }]
+    end
+
+    result = GeminiService.chat(messages, context_word)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
+
+  # POST /ai/explain
+  def explain
+    word = params[:word].to_s.strip
+    phonetic = params[:phonetic].to_s.strip
+    meaning = params[:meaning].to_s.strip
+
+    if word.blank?
+      render json: { success: false, error: "Từ không được để trống." }, status: :unprocessable_entity
+      return
+    end
+
+    result = GeminiService.explain_word(word, phonetic, meaning)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
+
+  # POST /ai/examples
+  def examples
+    word = params[:word].to_s.strip
+    phonetic = params[:phonetic].to_s.strip
+    meaning = params[:meaning].to_s.strip
+
+    if word.blank?
+      render json: { success: false, error: "Từ không được để trống." }, status: :unprocessable_entity
+      return
+    end
+
+    result = GeminiService.get_examples(word, phonetic, meaning)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
+
+  # POST /ai/template_note
+  def template_note
+    word = params[:word].to_s.strip
+    phonetic = params[:phonetic].to_s.strip
+    meaning = params[:meaning].to_s.strip
+
+    if word.blank?
+      render json: { success: false, error: "Từ không được để trống." }, status: :unprocessable_entity
+      return
+    end
+
+    result = GeminiService.get_template_note(word, phonetic, meaning)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
+
+  # POST /ai/translation_sentence
+  def translation_sentence
+    word = params[:word].to_s.strip
+    phonetic = params[:phonetic].to_s.strip
+    meaning = params[:meaning].to_s.strip
+
+    if word.blank?
+      render json: { success: false, error: "Từ không được để trống." }, status: :unprocessable_entity
+      return
+    end
+
+    result = GeminiService.generate_translation_sentence(word, phonetic, meaning)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
+
+  # POST /ai/evaluate_translation
+  def evaluate_translation
+    word = params[:word].to_s.strip
+    vietnamese_sentence = params[:vietnamese_sentence].to_s.strip
+    user_translation = params[:user_translation].to_s.strip
+    meaning = params[:meaning].to_s.strip
+
+    if vietnamese_sentence.blank? || user_translation.blank?
+      render json: { success: false, error: "Cần cả câu gốc và bản dịch." }, status: :unprocessable_entity
+      return
+    end
+
+    result = GeminiService.evaluate_translation(word, vietnamese_sentence, user_translation, meaning)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
+end

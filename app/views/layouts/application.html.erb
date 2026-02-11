@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <title><%= content_for(:title) || "Nihongo App - Học tiếng Nhật" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= javascript_importmap_tags %>
+
+    <style>
+      .star-rating { cursor: pointer; font-size: 1.2rem; color: #ffc107; }
+      .star-rating .star:hover, .star-rating .star.active { color: #ffc107; }
+      .star-rating .star.inactive { color: #dee2e6; }
+      .flip-card { perspective: 1000px; }
+      .flip-card-inner { transition: transform 0.6s; transform-style: preserve-3d; position: relative; }
+      .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+      .flip-card-front, .flip-card-back { backface-visibility: hidden; position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+      .flip-card-back { transform: rotateY(180deg); }
+      .type-badge-vocabulary { background-color: #0d6efd; }
+      .type-badge-kanji { background-color: #dc3545; }
+      .type-badge-grammar { background-color: #198754; }
+      .ai-chat-messages { max-height: 400px; overflow-y: auto; }
+      .navbar-brand-jp { font-weight: 700; font-size: 1.4rem; }
+    </style>
+  </head>
+
+  <body class="bg-light">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+      <div class="container">
+        <%= link_to "日本語学習", root_path, class: "navbar-brand navbar-brand-jp" %>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarMain">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+            <% if logged_in? %>
+              <li class="nav-item">
+                <%= link_to "Trang chủ", root_path, class: "nav-link #{'active' if controller_name == 'dashboard'}" %>
+              </li>
+              <li class="nav-item">
+                <%= link_to "Danh sách từ", word_lists_path, class: "nav-link #{'active' if controller_name == 'word_lists'}" %>
+              </li>
+              <li class="nav-item">
+                <%= link_to "Tìm kiếm", search_words_path, class: "nav-link #{'active' if action_name == 'search'}" %>
+              </li>
+              <li class="nav-item">
+                <%= link_to "Cài đặt", edit_settings_path, class: "nav-link #{'active' if controller_name == 'settings'}" %>
+              </li>
+            <% end %>
+          </ul>
+          <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+            <% if logged_in? %>
+              <li class="nav-item">
+                <span class="nav-link text-light">
+                  <%= current_user.username %>
+                </span>
+              </li>
+              <li class="nav-item">
+                <%= button_to "Đăng xuất", logout_path, method: :delete, class: "btn btn-outline-light btn-sm my-1 ms-2" %>
+              </li>
+            <% else %>
+              <li class="nav-item">
+                <%= link_to "Đăng nhập", login_path, class: "nav-link" %>
+              </li>
+              <li class="nav-item">
+                <%= link_to "Đăng ký", signup_path, class: "nav-link" %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    <div class="container mt-3">
+      <%= render "shared/flash_messages" %>
+    </div>
+
+    <!-- Main Content -->
+    <main class="container py-4">
+      <%= yield %>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-light py-3 mt-auto">
+      <div class="container text-center">
+        <small>&copy; <%= Date.today.year %> Nihongo App - Học tiếng Nhật</small>
+      </div>
+    </footer>
+
+    <!-- AI Chat Modal (shared across all pages) -->
+    <% if logged_in? %>
+      <%= render "shared/ai_chat_modal" %>
+    <% end %>
+  </body>
+</html>

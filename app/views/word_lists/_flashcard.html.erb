@@ -1,0 +1,32 @@
+<%# Flashcard partial - can be rendered inside another view or turbo_frame %>
+<%# Usage: render "word_lists/flashcard", word: @word, word_list: @word_list %>
+
+<div class="flip-card mx-auto" style="min-height: 300px; cursor: pointer;" onclick="flipCard()">
+  <div class="flip-card-inner" style="min-height: 300px;">
+    <!-- Front Side -->
+    <div class="flip-card-front">
+      <div class="card border-0 shadow h-100">
+        <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-4">
+          <h2 class="display-5 fw-bold mb-2"><%= word.word %></h2>
+          <h5 class="text-muted"><%= word.phonetic %></h5>
+          <div class="mt-2">
+            <% (1..4).each do |i| %>
+              <span class="star-rating"><%= i <= word.star ? "\u2605" : "\u2606" %></span>
+            <% end %>
+          </div>
+          <small class="text-muted mt-3">Bấm để lật thẻ</small>
+        </div>
+      </div>
+    </div>
+    <!-- Back Side -->
+    <div class="flip-card-back">
+      <div class="card border-0 shadow h-100 bg-light">
+        <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-4">
+          <h3 class="text-primary fw-bold mb-2"><%= word.meaning %></h3>
+          <p class="text-muted"><%= truncate(word.note, length: 120) %></p>
+          <small class="text-muted mt-3">Bấm để lật thẻ</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

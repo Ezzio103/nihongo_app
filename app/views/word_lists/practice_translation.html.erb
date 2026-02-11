@@ -1,0 +1,175 @@
+<% content_for(:title, "Luyện dịch - #{@word_list.name}") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h3 class="fw-bold mb-0">Luyện dịch</h3>
+        <small class="text-muted"><%= @word_list.name %></small>
+      </div>
+      <%= link_to "Quay lại", word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
+    </div>
+
+    <% if @words.empty? %>
+      <div class="text-center py-5">
+        <p class="text-muted">Chưa có từ nào trong danh sách để luyện tập.</p>
+        <%= link_to "Thêm từ", new_word_list_word_path(@word_list), class: "btn btn-primary" %>
+      </div>
+    <% else %>
+      <!-- Practice Container -->
+      <div id="practiceContainer">
+        <!-- Progress -->
+        <div class="text-center mb-3">
+          <span class="badge bg-secondary fs-6" id="practiceProgress">Từ 1 / <%= @words.count %></span>
+        </div>
+
+        <!-- Current Word Info -->
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body text-center" id="practiceWord" data-word="" data-meaning="">
+            <small class="text-muted">Từ hiện tại:</small>
+            <h3 class="fw-bold mb-1" id="practiceWordText"></h3>
+            <p class="text-muted mb-0" id="practicePhonetic"></p>
+            <p class="mb-0" id="practiceMeaning"></p>
+          </div>
+        </div>
+
+        <!-- Vietnamese Sentence from AI -->
+        <div class="card border-0 shadow mb-4">
+          <div class="card-header bg-primary text-white">
+            <h6 class="mb-0">Câu tiếng Việt từ AI</h6>
+          </div>
+          <div class="card-body">
+            <div id="practiceSentenceArea" class="fs-5 text-center py-3">
+              <button type="button" class="btn btn-primary" onclick="getTranslationSentence()">
+                Lấy câu mẫu từ AI
+              </button>
+            </div>
+            <div id="practiceSentence" class="fs-5 text-center py-3 d-none"></div>
+            <div class="text-center d-none" id="practiceLoading">
+              <div class="spinner-border text-primary" role="status"></div>
+              <p class="text-muted mt-2">Đang tạo câu...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Translation Input -->
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header bg-white">
+            <h6 class="mb-0">Bản dịch của bạn</h6>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <textarea class="form-control" rows="3" id="translationInput"
+                        placeholder="Nhập bản dịch tiếng Nhật của bạn..."></textarea>
+            </div>
+            <button type="button" class="btn btn-success" onclick="submitTranslation()">
+              Gửi bản dịch
+            </button>
+          </div>
+        </div>
+
+        <!-- AI Evaluation Result -->
+        <div class="d-none" id="translationResult"></div>
+
+        <!-- Navigation -->
+        <div class="d-flex justify-content-center gap-3 mt-3">
+          <button type="button" class="btn btn-outline-primary btn-lg px-4" onclick="prevPracticeWord()">
+            &#8592; Từ trước
+          </button>
+          <button type="button" class="btn btn-primary btn-lg px-4" onclick="nextPracticeWord()">
+            Từ tiếp &#8594;
+          </button>
+        </div>
+      </div>
+
+      <script>
+        let practiceWords = [];
+        let practiceIndex = 0;
+        let practiceWordListId = <%= @word_list.id %>;
+
+        function initPractice() {
+          practiceWords = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning]) %>;
+          practiceIndex = 0;
+          showPracticeWord();
+        }
+
+        function showPracticeWord() {
+          if (practiceWords.length === 0) return;
+          const word = practiceWords[practiceIndex];
+
+          document.getElementById('practiceWordText').textContent = word.word;
+          document.getElementById('practicePhonetic').textContent = word.phonetic || '';
+          document.getElementById('practiceMeaning').textContent = word.meaning || '';
+          document.getElementById('practiceWord').dataset.word = word.word;
+          document.getElementById('practiceWord').dataset.meaning = word.meaning || '';
+          document.getElementById('practiceProgress').textContent = `Từ ${practiceIndex + 1} / ${practiceWords.length}`;
+
+          // Reset state
+          document.getElementById('practiceSentenceArea').classList.remove('d-none');
+          document.getElementById('practiceSentence').classList.add('d-none');
+          document.getElementById('translationInput').value = '';
+          document.getElementById('translationResult').classList.add('d-none');
+          document.getElementById('practiceLoading').classList.add('d-none');
+        }
+
+        function nextPracticeWord() {
+          if (practiceIndex < practiceWords.length - 1) {
+            practiceIndex++;
+            showPracticeWord();
+          }
+        }
+
+        function prevPracticeWord() {
+          if (practiceIndex > 0) {
+            practiceIndex--;
+            showPracticeWord();
+          }
+        }
+
+        async function getTranslationSentence() {
+          const word = practiceWords[practiceIndex];
+          if (!word) return;
+
+          document.getElementById('practiceSentenceArea').classList.add('d-none');
+          document.getElementById('practiceLoading').classList.remove('d-none');
+
+          const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+          try {
+            const response = await fetch('/ai/translation_sentence', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken,
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({
+                word: word.word,
+                phonetic: word.phonetic,
+                meaning: word.meaning
+              })
+            });
+
+            const data = await response.json();
+            document.getElementById('practiceLoading').classList.add('d-none');
+
+            if (data.success && data.response) {
+              document.getElementById('practiceSentence').textContent = data.response;
+              document.getElementById('practiceSentence').classList.remove('d-none');
+            } else {
+              document.getElementById('practiceSentenceArea').classList.remove('d-none');
+              alert(data.error || 'Có lỗi xảy ra khi lấy câu mẫu.');
+            }
+          } catch (error) {
+            document.getElementById('practiceLoading').classList.add('d-none');
+            document.getElementById('practiceSentenceArea').classList.remove('d-none');
+            alert('Lỗi kết nối. Vui lòng thử lại.');
+          }
+        }
+
+        document.addEventListener('DOMContentLoaded', initPractice);
+      </script>
+    <% end %>
+  </div>
+</div>

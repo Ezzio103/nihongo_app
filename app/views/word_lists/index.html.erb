@@ -1,0 +1,72 @@
+<% content_for(:title, "Danh sách từ - Nihongo App") %>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0">Danh sách từ</h2>
+  <%= link_to new_word_list_path, class: "btn btn-primary" do %>
+    + Tạo list mới
+  <% end %>
+</div>
+
+<!-- Search Bar -->
+<div class="row mb-4">
+  <div class="col-md-6">
+    <%= form_with url: word_lists_path, method: :get, class: "d-flex", data: { turbo_frame: "word_lists" } do |f| %>
+      <div class="input-group">
+        <%= f.text_field :search, value: params[:search], class: "form-control", placeholder: "Tìm kiếm trong tất cả danh sách..." %>
+        <button type="submit" class="btn btn-outline-primary">Tìm kiếm</button>
+        <% if params[:search].present? %>
+          <%= link_to "Xóa bộ lọc", word_lists_path, class: "btn btn-outline-secondary" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<!-- Word Lists Grid -->
+<%= turbo_frame_tag "word_lists" do %>
+  <% if @word_lists.any? %>
+    <div class="row g-3">
+      <% @word_lists.each do |list| %>
+        <div class="col-md-6 col-lg-4">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+              <h5 class="card-title fw-semibold"><%= list.name %></h5>
+              <% if list.description.present? %>
+                <p class="card-text text-muted small"><%= truncate(list.description, length: 80) %></p>
+              <% end %>
+              <div class="d-flex justify-content-between align-items-center text-muted small mb-3">
+                <span><%= list.words.count %> từ</span>
+                <span>Tạo: <%= list.created_at.strftime("%d/%m/%Y") %></span>
+              </div>
+            </div>
+            <div class="card-footer bg-white border-0 pb-3">
+              <div class="d-flex gap-2">
+                <%= link_to "Xem", word_list_path(list), class: "btn btn-outline-primary btn-sm flex-grow-1" %>
+                <%= button_to "Xóa", word_list_path(list), method: :delete,
+                    class: "btn btn-outline-danger btn-sm",
+                    form: { data: { turbo_confirm: "Bạn có chắc muốn xóa danh sách '#{list.name}'? Tất cả từ trong danh sách sẽ bị xóa." } } %>
+              </div>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="text-center py-5">
+      <div class="text-muted mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="currentColor" class="bi bi-journal-text" viewBox="0 0 16 16">
+          <path d="M5 10.5a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5zm0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0-2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z"/>
+          <path d="M3 0h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-1h1v1a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v1H1V2a2 2 0 0 1 2-2z"/>
+          <path d="M1 5v-.5a.5.5 0 0 1 1 0V5h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1H1zm0 3v-.5a.5.5 0 0 1 1 0V8h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1H1zm0 3v-.5a.5.5 0 0 1 1 0v.5h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1H1z"/>
+        </svg>
+      </div>
+      <% if params[:search].present? %>
+        <h5 class="text-muted">Không tìm thấy kết quả</h5>
+        <p class="text-muted">Thử thay đổi từ khóa tìm kiếm.</p>
+      <% else %>
+        <h5 class="text-muted">Chưa có danh sách từ nào</h5>
+        <p class="text-muted">Bấm nút "Tạo list mới" để bắt đầu.</p>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

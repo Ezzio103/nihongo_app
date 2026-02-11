@@ -1,0 +1,63 @@
+<% content_for(:title, "Thêm từ mới - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h3 class="fw-bold mb-0">Thêm từ mới</h3>
+      <%= link_to "Quay lại", word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <%= form_with model: [@word_list, @word], url: word_list_words_path(@word_list) do |f| %>
+          <% if @word.errors.any? %>
+            <div class="alert alert-danger">
+              <h6 class="alert-heading">Có lỗi xảy ra:</h6>
+              <ul class="mb-0 small">
+                <% @word.errors.full_messages.each do |msg| %>
+                  <li><%= msg %></li>
+                <% end %>
+              </ul>
+            </div>
+          <% end %>
+
+          <div class="mb-3">
+            <%= f.label :word, "Từ / Kanji / Ngữ pháp", class: "form-label" %>
+            <%= f.text_field :word, class: "form-control", placeholder: "VD: 食べる", required: true, autofocus: true %>
+          </div>
+
+          <div class="mb-3">
+            <%= f.label :phonetic, "Phiên âm (Hiragana/Katakana)", class: "form-label" %>
+            <%= f.text_field :phonetic, class: "form-control", placeholder: "VD: たべる" %>
+          </div>
+
+          <div class="mb-3">
+            <%= f.label :meaning, "Nghĩa", class: "form-label" %>
+            <%= f.text_field :meaning, class: "form-control", placeholder: "VD: Ăn" %>
+          </div>
+
+          <div class="mb-3">
+            <%= f.label :note, "Ghi chú", class: "form-label" %>
+            <%= f.text_area :note, class: "form-control", rows: 4, placeholder: "Ghi chú thêm về từ này (VD: cách dùng, ví dụ, mẹo nhớ...)" %>
+          </div>
+
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <label class="form-label">Loại</label>
+              <%= f.select :word_type, options_for_select([["Từ vựng", "vocabulary"], ["Kanji", "kanji"], ["Ngữ pháp", "grammar"]], @word.word_type || "vocabulary"), {}, class: "form-select" %>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Mức độ thuộc (sao)</label>
+              <%= f.select :star, options_for_select([["1 sao - Chưa thuộc", 1], ["2 sao - Biết sơ sơ", 2], ["3 sao - Khá thuộc", 3], ["4 sao - Đã thuộc", 4]], @word.star || 1), {}, class: "form-select" %>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <%= f.submit "Thêm từ", class: "btn btn-primary" %>
+            <%= link_to "Hủy", word_list_path(@word_list), class: "btn btn-outline-secondary" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

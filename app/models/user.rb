@@ -1,0 +1,14 @@
+class User < ApplicationRecord
+  has_secure_password
+
+  has_many :word_lists, dependent: :destroy
+  has_many :words, through: :word_lists
+
+  validates :email, presence: true, uniqueness: true,
+            format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates :username, presence: true, length: { minimum: 2, maximum: 50 }
+  validates :password, length: { minimum: 6 }, if: -> { new_record? || !password.nil? }
+
+  # quiz_mode: 0 = word_to_meaning, 1 = meaning_to_word, 2 = random
+  enum :quiz_mode, { word_to_meaning: 0, meaning_to_word: 1, random_mode: 2 }
+end

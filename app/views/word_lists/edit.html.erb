@@ -1,0 +1,39 @@
+<% content_for(:title, "Sửa danh sách - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <h2 class="fw-bold mb-4">Sửa danh sách</h2>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <%= form_with model: @word_list, url: word_list_path(@word_list), method: :patch do |f| %>
+          <% if @word_list.errors.any? %>
+            <div class="alert alert-danger">
+              <h6 class="alert-heading">Có lỗi xảy ra:</h6>
+              <ul class="mb-0 small">
+                <% @word_list.errors.full_messages.each do |msg| %>
+                  <li><%= msg %></li>
+                <% end %>
+              </ul>
+            </div>
+          <% end %>
+
+          <div class="mb-3">
+            <%= f.label :name, "Tên danh sách", class: "form-label" %>
+            <%= f.text_field :name, class: "form-control", required: true, maxlength: 100 %>
+          </div>
+
+          <div class="mb-4">
+            <%= f.label :description, "Mô tả (tùy chọn)", class: "form-label" %>
+            <%= f.text_area :description, class: "form-control", rows: 3 %>
+          </div>
+
+          <div class="d-flex gap-2">
+            <%= f.submit "Lưu thay đổi", class: "btn btn-primary" %>
+            <%= link_to "Hủy", word_list_path(@word_list), class: "btn btn-outline-secondary" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

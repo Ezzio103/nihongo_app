@@ -1,0 +1,115 @@
+<% content_for(:title, "Tìm kiếm - Nihongo App") %>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0">Tìm kiếm từ vựng</h2>
+</div>
+
+<!-- Search Form -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <%= form_with url: search_words_path, method: :get, class: "row g-2 align-items-end" do |f| %>
+      <div class="col-md-4">
+        <label class="form-label small text-muted">Từ khóa</label>
+        <%= f.text_field :q, value: params[:q], class: "form-control", placeholder: "Nhập từ, phiên âm hoặc nghĩa...", autofocus: true %>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted">Lọc theo sao</label>
+        <%= f.select :star, options_for_select([["Tất cả", ""], ["1 sao", 1], ["2 sao", 2], ["3 sao", 3], ["4 sao", 4]], params[:star]), {}, class: "form-select form-select-sm" %>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted">Lọc theo loại</label>
+        <%= f.select :word_type, options_for_select([["Tất cả", ""], ["Từ vựng", "vocabulary"], ["Kanji", "kanji"], ["Ngữ pháp", "grammar"]], params[:word_type]), {}, class: "form-select form-select-sm" %>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex gap-1">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Tìm kiếm</button>
+          <% if params[:q].present? || params[:star].present? || params[:word_type].present? %>
+            <%= link_to "Xóa bộ lọc", search_words_path, class: "btn btn-outline-secondary btn-sm" %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<!-- Search Results -->
+<% if params[:q].present? %>
+  <% if @words.any? %>
+    <p class="text-muted mb-3">Tìm thấy <strong><%= @words.count %></strong> kết quả cho "<%= params[:q] %>"</p>
+
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 5%;">#</th>
+              <th style="width: 15%;">Từ</th>
+              <th style="width: 12%;">Phiên âm</th>
+              <th style="width: 15%;">Nghĩa</th>
+              <th style="width: 15%;">Danh sách</th>
+              <th style="width: 10%;">Sao</th>
+              <th style="width: 8%;">Loại</th>
+              <th style="width: 20%;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @words.each_with_index do |word, index| %>
+              <tr>
+                <td class="text-muted small"><%= index + 1 %></td>
+                <td class="fw-semibold"><%= word.word %></td>
+                <td class="text-muted"><%= word.phonetic %></td>
+                <td><%= word.meaning %></td>
+                <td>
+                  <%= link_to word.word_list.name, word_list_path(word.word_list), class: "text-decoration-none small" %>
+                </td>
+                <td>
+                  <span class="star-rating">
+                    <% (1..4).each do |i| %>
+                      <span class="star <%= i <= word.star ? 'active' : 'inactive' %>"><%= i <= word.star ? "\u2605" : "\u2606" %></span>
+                    <% end %>
+                  </span>
+                </td>
+                <td>
+                  <%
+                    type_class = case word.word_type
+                                 when "vocabulary" then "type-badge-vocabulary"
+                                 when "kanji" then "type-badge-kanji"
+                                 when "grammar" then "type-badge-grammar"
+                                 end
+                    type_label = case word.word_type
+                                 when "vocabulary" then "Từ vựng"
+                                 when "kanji" then "Kanji"
+                                 when "grammar" then "Ngữ pháp"
+                                 end
+                  %>
+                  <span class="badge <%= type_class %>"><%= type_label %></span>
+                </td>
+                <td>
+                  <div class="d-flex gap-1 flex-wrap">
+                    <%= link_to "Xem", word_list_word_path(word.word_list, word), class: "btn btn-outline-primary btn-sm" %>
+                    <%= link_to "Sửa", edit_word_list_word_path(word.word_list, word), class: "btn btn-outline-secondary btn-sm" %>
+                    <button type="button" class="btn btn-outline-info btn-sm"
+                            data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                            onclick="openAiChat('<%= j word.word %>', '<%= j word.phonetic.to_s %>', '<%= j word.meaning.to_s %>', '<%= word.id %>', '<%= word.word_list_id %>')"
+                            title="Hỏi AI">
+                      AI
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% else %>
+    <div class="text-center py-5">
+      <p class="text-muted mb-3">Không tìm thấy từ nào phù hợp với "<%= params[:q] %>".</p>
+      <p class="text-muted">Thử thay đổi từ khóa hoặc bộ lọc tìm kiếm.</p>
+    </div>
+  <% end %>
+<% else %>
+  <div class="text-center py-5">
+    <p class="text-muted">Nhập từ khóa để tìm kiếm trong tất cả danh sách từ của bạn.</p>
+  </div>
+<% end %>
