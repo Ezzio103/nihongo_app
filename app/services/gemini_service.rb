@@ -1,10 +1,12 @@
 # Gemini AI Service với failover 3 API keys
+# Đã tối ưu: không memoize api_keys để tránh cache rỗng, tăng timeout, xử lý lỗi tốt hơn
 class GeminiService
   API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
 
   class << self
+    # Không memoize - luôn đọc fresh từ ENV để tránh cache rỗng khi boot
     def api_keys
-      @api_keys ||= [
+      [
         ENV["GEMINI_API_KEY_1"],
         ENV["GEMINI_API_KEY_2"],
         ENV["GEMINI_API_KEY_3"]
@@ -16,31 +18,47 @@ class GeminiService
     end
 
     def rotate_key!
-      @current_key_index = (current_key_index + 1) % api_keys.length
+      keys = api_keys
+      return if keys.empty?
+      @current_key_index = (current_key_index + 1) % keys.length
     end
 
-    # Gọi API Gemini với failover
+    # Gọi API Gemini với failover - thử tất cả keys trước khi báo lỗi
     def call_api(prompt)
-      return { success: false, error: "Chưa cấu hình API key" } if api_keys.empty?
+      keys = api_keys
+      if keys.empty?
+        Rails.logger.error "[GeminiService] Không có API key nào được cấu hình!"
+        return { success: false, error: "Chưa cấu hình API key. Kiểm tra GEMINI_API_KEY_1/2/3 trong Environment Variables." }
+      end
 
       attempts = 0
-      max_attempts = api_keys.length
+      max_attempts = keys.length
+      last_error = nil
 
       while attempts < max_attempts
-        key = api_keys[current_key_index]
+        key = keys[current_key_index]
         result = make_request(key, prompt)
 
         if result[:success]
           return result
         elsif result[:rate_limited]
+          Rails.logger.warn "[GeminiService] Key #{current_key_index + 1} bị rate limit, chuyển key..."
           rotate_key!
           attempts += 1
+          last_error = result[:error]
         else
-          return result
+          last_error = result[:error]
+          # Thử key khác cho lỗi 403 (quota/invalid key)
+          if result[:error]&.include?("403")
+            rotate_key!
+            attempts += 1
+          else
+            return result
+          end
         end
       end
 
-      { success: false, error: "Tất cả API keys đều bị giới hạn. Vui lòng thử lại sau." }
+      { success: false, error: "Tất cả API keys đều bị giới hạn. Lỗi cuối: #{last_error}" }
     end
 
     # Giải thích từ
@@ -100,28 +118,44 @@ class GeminiService
         ],
         generationConfig: {
           temperature: 0.7,
-          maxOutputTokens: 1024
+          maxOutputTokens: 2048
         }
       }
+
+      Rails.logger.info "[GeminiService] Gọi API với key ...#{api_key[-6..]}"
 
       response = HTTParty.post(
         url,
         body: body.to_json,
         headers: { "Content-Type" => "application/json" },
-        timeout: 30
+        timeout: 60
       )
 
       if response.success?
         text = response.dig("candidates", 0, "content", "parts", 0, "text")
         { success: true, content: text || "Không có phản hồi từ AI." }
       elsif response.code == 429
-        { success: false, rate_limited: true, error: "API key bị giới hạn" }
+        { success: false, rate_limited: true, error: "API key bị giới hạn (429)" }
+      elsif response.code == 403
+        { success: false, rate_limited: true, error: "API key bị từ chối (403)" }
       else
-        { success: false, error: "Lỗi API: #{response.code} - #{response.message}" }
+        error_message = begin
+          parsed = response.parsed_response
+          parsed.is_a?(Hash) ? (parsed.dig("error", "message") || "#{response.code}") : "#{response.code}"
+        rescue
+          "#{response.code} - #{response.message}"
+        end
+        Rails.logger.error "[GeminiService] Lỗi API: #{error_message}"
+        { success: false, error: "Lỗi API: #{error_message}" }
       end
-    rescue Net::OpenTimeout, Net::ReadTimeout
-      { success: false, error: "Hết thời gian kết nối. Vui lòng thử lại." }
+    rescue Net::OpenTimeout, Net::ReadTimeout => e
+      Rails.logger.error "[GeminiService] Timeout: #{e.message}"
+      { success: false, error: "Hết thời gian kết nối (#{e.class.name}). Vui lòng thử lại." }
+    rescue Errno::ECONNREFUSED, Errno::ECONNRESET, SocketError => e
+      Rails.logger.error "[GeminiService] Network error: #{e.message}"
+      { success: false, error: "Lỗi kết nối mạng: #{e.message}" }
     rescue StandardError => e
+      Rails.logger.error "[GeminiService] Unexpected error: #{e.class.name} - #{e.message}"
       { success: false, error: "Lỗi: #{e.message}" }
     end
   end

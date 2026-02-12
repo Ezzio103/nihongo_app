@@ -35,7 +35,7 @@
                 <p class="card-text text-muted small"><%= truncate(list.description, length: 80) %></p>
               <% end %>
               <div class="d-flex justify-content-between align-items-center text-muted small mb-3">
-                <span><%= list.words.count %> từ</span>
+                <span><%= @word_counts[list.id] || 0 %> từ</span>
                 <span>Tạo: <%= list.created_at.strftime("%d/%m/%Y") %></span>
               </div>
             </div>

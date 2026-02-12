@@ -2,10 +2,27 @@ class DashboardController < ApplicationController
   before_action :require_login
 
   def index
-    @word_lists = current_user.word_lists.includes(:words).order(updated_at: :desc)
+    # 1 query: load all word lists (không eager load words - chỉ cần count)
+    @word_lists = current_user.word_lists.order(updated_at: :desc).load
+    word_list_ids = @word_lists.map(&:id)
+
+    if word_list_ids.any?
+      # 1 query: đếm số từ mỗi list (dùng GROUP BY thay vì N queries)
+      @word_counts = Word.where(word_list_id: word_list_ids).group(:word_list_id).count
+      # 1 query: đếm theo star (lấy cả total và mastered trong 1 query)
+      star_counts = Word.where(word_list_id: word_list_ids).group(:star).count
+      @total_words = star_counts.values.sum
+      @total_mastered = star_counts[4] || 0
+    else
+      @word_counts = {}
+      @total_words = 0
+      @total_mastered = 0
+    end
+
+    @total_lists = @word_lists.size # đã load, không query thêm
     @general_note = current_user.general_note
-    @total_words = current_user.words.count
-    @total_lists = current_user.word_lists.count
+    @recent_lists = @word_lists.first(6) # đã load, lấy từ memory
+    # Tổng cộng: 3 queries thay vì N+1
   end
 
   def update_general_note

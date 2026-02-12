@@ -8,7 +8,10 @@ class WordListsController < ApplicationController
   ]
 
   def index
-    @word_lists = current_user.word_lists.includes(:words).order(updated_at: :desc)
+    # Không dùng includes(:words) - chỉ cần count, không cần load tất cả words
+    @word_lists = current_user.word_lists.order(updated_at: :desc).load
+    # 1 query GROUP BY thay vì N queries count
+    @word_counts = Word.where(word_list_id: @word_lists.map(&:id)).group(:word_list_id).count
   end
 
   def show
@@ -16,6 +19,8 @@ class WordListsController < ApplicationController
     @words = @words.search_word(params[:q]) if params[:q].present?
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = @words.by_type(params[:word_type]) if params[:word_type].present?
+    @words = @words.load
+    @total_word_count = @words.size
   end
 
   def new
@@ -71,38 +76,39 @@ class WordListsController < ApplicationController
       spreadsheet = Roo::Spreadsheet.open(file.path, extension: :xlsx)
       sheet = spreadsheet.sheet(0)
 
-      imported_count = 0
-      errors = []
+      records = []
+      now = Time.current
+      max_order = @word_list.words.maximum(:display_order) || 0
 
-      # Expect headers in row 1: word, phonetic, meaning, note, word_type, star
+      # Đọc tất cả rows trước, sau đó INSERT một lần (batch insert)
       (2..sheet.last_row).each do |row_num|
-        word_data = {
-          word: sheet.cell(row_num, 1).to_s.strip,
+        word_text = sheet.cell(row_num, 1).to_s.strip
+        next if word_text.blank?
+
+        max_order += 1
+        records << {
+          word: word_text,
           phonetic: sheet.cell(row_num, 2).to_s.strip,
           meaning: sheet.cell(row_num, 3).to_s.strip,
           note: sheet.cell(row_num, 4).to_s.strip,
           word_type: parse_word_type(sheet.cell(row_num, 5)),
-          star: parse_star(sheet.cell(row_num, 6))
+          star: parse_star(sheet.cell(row_num, 6)),
+          display_order: max_order,
+          word_list_id: @word_list.id,
+          created_at: now,
+          updated_at: now
         }
-
-        next if word_data[:word].blank?
-
-        word = @word_list.words.build(word_data)
-        if word.save
-          imported_count += 1
-        else
-          errors << "Row #{row_num}: #{word.errors.full_messages.join(', ')}"
-        end
       end
 
-      if errors.any?
-        flash[:notice] = "Imported #{imported_count} words. #{errors.length} errors."
-        flash[:alert] = errors.first(5).join("; ")
+      if records.any?
+        # 1 query INSERT thay vì N queries
+        Word.insert_all(records)
+        flash[:notice] = "Đã import thành công #{records.size} từ."
       else
-        flash[:notice] = "Successfully imported #{imported_count} words."
+        flash[:notice] = "Không có từ nào để import."
       end
     rescue StandardError => e
-      flash[:alert] = "Error reading file: #{e.message}"
+      flash[:alert] = "Lỗi đọc file: #{e.message}"
     end
 
     redirect_to @word_list
@@ -151,7 +157,7 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/flashcards
   def flashcards
-    @words = @word_list.words.ordered
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id, :display_order).ordered
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = @words.by_type(params[:word_type]) if params[:word_type].present?
 
@@ -163,8 +169,9 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/quiz
   def quiz
-    @words = @word_list.words.ordered
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning).ordered
     @words = @words.by_star(params[:star]) if params[:star].present?
+    @words = @words.load
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for quiz."
@@ -230,44 +237,29 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/practice_translation
   def practice_translation
-    @words = @word_list.words.ordered
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning).ordered
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for practice."
       return
     end
 
-    # Pick a random word to practice
-    @practice_word = @words.sample
-
-    # Generate a sentence using AI
-    @sentence_result = GeminiService.generate_translation_sentence(@practice_word.word, @practice_word.phonetic, @practice_word.meaning)
-    if @sentence_result[:success]
-      @sentence = @sentence_result[:content]
-    else
-      @sentence = nil
-      flash.now[:alert] = "Không thể tạo câu luyện dịch: #{@sentence_result[:error]}"
-    end
-
+    # Không gọi AI ở server-side - JS sẽ gọi khi user bấm nút
     respond_to do |format|
       format.html
-      format.json do
-        render json: {
-          word: @practice_word,
-          sentence: @sentence
-        }
-      end
+      format.json { render json: { words: @words } }
     end
   end
 
   # POST /word_lists/:id/shuffle
   def shuffle
-    words = @word_list.words.to_a.shuffle
+    # Lấy IDs và xáo trộn
+    word_ids = @word_list.words.pluck(:id).shuffle
 
-    ActiveRecord::Base.transaction do
-      words.each_with_index do |word, index|
-        word.update_column(:display_order, index + 1)
-      end
+    if word_ids.any?
+      # 1 query UPDATE thay vì N queries update_column
+      case_sql = word_ids.each_with_index.map { |id, i| "WHEN #{id} THEN #{i + 1}" }.join(" ")
+      Word.where(id: word_ids).update_all("display_order = CASE id #{case_sql} END")
     end
 
     respond_to do |format|
@@ -317,20 +309,26 @@ class WordListsController < ApplicationController
   end
 
   def generate_quiz_options(correct_word, word_list)
-    # Try to get wrong answers from the same list first
-    same_list_words = word_list.words.where.not(id: correct_word.id).to_a
+    # Lấy 3 đáp án sai ngẫu nhiên từ cùng list (1 query với RANDOM + LIMIT)
+    wrong_answers = word_list.words
+                             .where.not(id: correct_word.id)
+                             .order(Arel.sql("RANDOM()"))
+                             .limit(3)
+                             .select(:id, :word, :phonetic, :meaning)
+                             .to_a
 
-    # If not enough in the same list, pull from other user lists
-    if same_list_words.length < 3
-      other_words = current_user.words
-                                .where.not(id: correct_word.id)
-                                .where.not(word_list_id: word_list.id)
-                                .to_a
-      same_list_words += other_words
+    # Nếu không đủ, lấy thêm từ các list khác (1 query)
+    if wrong_answers.length < 3
+      needed = 3 - wrong_answers.length
+      exclude_ids = wrong_answers.map(&:id) + [correct_word.id]
+      more_words = current_user.words
+                               .where.not(id: exclude_ids)
+                               .order(Arel.sql("RANDOM()"))
+                               .limit(needed)
+                               .select(:id, :word, :phonetic, :meaning)
+                               .to_a
+      wrong_answers += more_words
     end
-
-    # If still not enough from user's own words, use what we have
-    wrong_answers = same_list_words.uniq(&:id).sample(3)
 
     # Determine the text field based on quiz direction
     quiz_direction = determine_quiz_direction

@@ -21,7 +21,7 @@
   <div class="col-md-4">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body text-center">
-        <h3 class="text-primary fw-bold"><%= current_user.word_lists.count %></h3>
+        <h3 class="text-primary fw-bold"><%= @total_lists %></h3>
         <p class="text-muted mb-0">Danh sách từ</p>
       </div>
     </div>
@@ -29,7 +29,7 @@
   <div class="col-md-4">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body text-center">
-        <h3 class="text-success fw-bold"><%= current_user.words.count %></h3>
+        <h3 class="text-success fw-bold"><%= @total_words %></h3>
         <p class="text-muted mb-0">Tổng số từ</p>
       </div>
     </div>
@@ -37,7 +37,7 @@
   <div class="col-md-4">
     <div class="card border-0 shadow-sm h-100">
       <div class="card-body text-center">
-        <h3 class="text-warning fw-bold"><%= current_user.words.where(star: 4).count %></h3>
+        <h3 class="text-warning fw-bold"><%= @total_mastered %></h3>
         <p class="text-muted mb-0">Từ đã thuộc (4 sao)</p>
       </div>
     </div>
@@ -94,15 +94,15 @@
         <%= link_to "Xem tất cả", word_lists_path, class: "btn btn-outline-primary btn-sm" %>
       </div>
       <div class="card-body">
-        <% if current_user.word_lists.any? %>
+        <% if @word_lists.any? %>
           <div class="row g-3">
-            <% current_user.word_lists.order(updated_at: :desc).limit(6).each do |list| %>
+            <% @recent_lists.each do |list| %>
               <div class="col-md-4 col-sm-6">
                 <%= link_to word_list_path(list), class: "text-decoration-none" do %>
                   <div class="card border h-100 hover-shadow">
                     <div class="card-body">
                       <h6 class="card-title text-dark fw-semibold"><%= list.name %></h6>
-                      <p class="card-text text-muted small mb-1"><%= list.words.count %> từ</p>
+                      <p class="card-text text-muted small mb-1"><%= @word_counts[list.id] || 0 %> từ</p>
                       <p class="card-text text-muted small mb-0">
                         Cập nhật: <%= list.updated_at.strftime("%d/%m/%Y") %>
                       </p>
