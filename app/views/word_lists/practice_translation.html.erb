@@ -168,7 +168,8 @@
           }
         }
 
-        document.addEventListener('DOMContentLoaded', initPractice);
+        // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
+        initPractice();
       </script>
     <% end %>
   </div>

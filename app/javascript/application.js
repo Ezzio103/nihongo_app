@@ -504,7 +504,9 @@ async function submitTranslation() {
 }
 
 // ====== EVENT LISTENERS ======
-document.addEventListener('DOMContentLoaded', () => {
+// Dùng turbo:load thay DOMContentLoaded vì Turbo thay thế body khi navigate
+// turbo:load fire cả lần đầu VÀ mỗi lần Turbo navigation
+document.addEventListener('turbo:load', () => {
   // AI Chat send button
   const aiInput = document.getElementById('aiChatInput');
   if (aiInput) {

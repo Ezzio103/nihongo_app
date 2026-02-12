@@ -69,10 +69,9 @@
       const word = flashcardWords[flashcardIndex];
       if (word) openAiChat(word.word, word.phonetic, word.meaning, word.id, word.word_list_id);
     }
-    document.addEventListener('DOMContentLoaded', () => {
-      const words = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id]) %>;
-      initFlashcards(words);
-    });
+    // Gọi trực tiếp thay vì DOMContentLoaded (Turbo thay thế body, DOMContentLoaded không fire lại)
+    const words = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id]) %>;
+    initFlashcards(words);
   </script>
 <% else %>
   <div class="text-center py-5">
