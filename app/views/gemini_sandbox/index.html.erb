@@ -12,7 +12,7 @@
 
     <div class="card border-0 shadow-sm">
       <div class="card-body">
-        <%= form_with url: gemini_sandbox_run_path, method: :post do |f| %>
+        <%= form_with url: gemini_sandbox_run_path, method: :post, data: { turbo: false } do |f| %>
           <div class="mb-3">
             <label class="form-label fw-semibold">Gemini API Key</label>
             <%= f.password_field :api_key, value: @api_key, class: "form-control", placeholder: "AIza...", autocomplete: "off" %>
@@ -53,6 +53,15 @@
         <div class="card-header bg-success text-white">Kết quả trả về</div>
         <div class="card-body">
           <pre style="white-space: pre-wrap; margin-bottom: 0;"><%= @result %></pre>
+        </div>
+      </div>
+    <% end %>
+
+    <% if @debug_info.present? %>
+      <div class="card border-0 shadow-sm mt-3">
+        <div class="card-header bg-dark text-white">Debug chi tiết</div>
+        <div class="card-body">
+          <pre style="white-space: pre-wrap; margin-bottom: 0;"><%= JSON.pretty_generate(@debug_info) %></pre>
         </div>
       </div>
     <% end %>
