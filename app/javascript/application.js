@@ -2,6 +2,7 @@
 
 // Configure Rails UJS / Turbo
 import "@hotwired/turbo-rails"
+import "bootstrap"
 
 // ====== AI CHAT FUNCTIONS ======
 let aiChatHistory = [];
@@ -26,7 +27,7 @@ function openAiChat(word, phonetic, meaning, wordId, wordListId) {
 
   const messagesArea = document.getElementById('aiChatMessages');
   if (messagesArea) {
-    messagesArea.innerHTML = '<div class="text-center text-muted py-4"><p>B\u1EAFt \u0111\u1EA7u h\u1ECFi AI v\u1EC1 t\u1EEB v\u1EF1ng ti\u1EBFng Nh\u1EADt!</p><small>Ch\u1ECDn h\u00E0nh \u0111\u1ED9ng nhanh \u1EDF tr\u00EAn ho\u1EB7c nh\u1EADp c\u00E2u h\u1ECFi b\u00EAn d\u01B0\u1EDBi.</small></div>';
+    messagesArea.innerHTML = '<div class="text-center text-muted py-4"><p>B\u1EAFt \u0111\u1EA7u h\u1ECFi Gemini v\u1EC1 t\u1EEB v\u1EF1ng ti\u1EBFng Nh\u1EADt!</p><small>Ch\u1ECDn h\u00E0nh \u0111\u1ED9ng nhanh \u1EDF tr\u00EAn ho\u1EB7c nh\u1EADp c\u00E2u h\u1ECFi b\u00EAn d\u01B0\u1EDBi.</small></div>';
   }
 
   document.getElementById('aiChatWordId').value = wordId || '';
@@ -330,6 +331,10 @@ async function updateStar(wordListId, wordId, star) {
 let flashcardIndex = 0;
 let flashcardWords = [];
 
+function getCurrentFlashcardWord() {
+  return flashcardWords[flashcardIndex] || null;
+}
+
 function initFlashcards(words) {
   flashcardWords = words;
   flashcardIndex = 0;
@@ -449,11 +454,13 @@ function checkQuizAnswer(selectedId, btnElement) {
   });
 
   const resultDiv = document.getElementById('quizResult');
+  const correctButton = Array.from(buttons).find((btn) => parseInt(btn.dataset.optionId) === quizCorrectId);
+  const correctText = correctButton ? escapeHtml(correctButton.textContent.trim()) : '';
   if (resultDiv) {
     if (selectedId === quizCorrectId) {
-      resultDiv.innerHTML = '<div class="alert alert-success">Ch\u00EDnh x\u00E1c!</div>';
+      resultDiv.innerHTML = `<div class="alert alert-success">Ch\u00EDnh x\u00E1c!<br><small>\u0110\u00E1p \u00E1n \u0111\u00FAng: <strong>${correctText}</strong></small></div>`;
     } else {
-      resultDiv.innerHTML = '<div class="alert alert-danger">Sai r\u1ED3i!</div>';
+      resultDiv.innerHTML = `<div class="alert alert-danger">Sai r\u1ED3i!<br><small>\u0110\u00E1p \u00E1n \u0111\u00FAng: <strong>${correctText}</strong></small></div>`;
     }
     resultDiv.classList.remove('d-none');
   }
@@ -509,7 +516,8 @@ async function submitTranslation() {
 document.addEventListener('turbo:load', () => {
   // AI Chat send button
   const aiInput = document.getElementById('aiChatInput');
-  if (aiInput) {
+  if (aiInput && !aiInput.dataset.boundEnter) {
+    aiInput.dataset.boundEnter = '1';
     aiInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -524,7 +532,8 @@ document.addEventListener('turbo:load', () => {
 
   // AI Chat Send button click
   const sendBtn = document.querySelector('#aiChatModal .btn-primary[type="button"]');
-  if (sendBtn && !sendBtn.hasAttribute('data-prompt')) {
+  if (sendBtn && !sendBtn.hasAttribute('data-prompt') && !sendBtn.dataset.boundSend) {
+    sendBtn.dataset.boundSend = '1';
     sendBtn.addEventListener('click', () => {
       const message = aiInput.value.trim();
       if (message) {
@@ -536,7 +545,8 @@ document.addEventListener('turbo:load', () => {
 
   // General note toggle
   const editBtn = document.querySelector('[data-toggle-target]');
-  if (editBtn) {
+  if (editBtn && !editBtn.dataset.boundToggle) {
+    editBtn.dataset.boundToggle = '1';
     editBtn.addEventListener('click', () => {
       const target = document.getElementById('generalNoteEdit');
       const display = document.getElementById('generalNoteDisplay');
@@ -556,6 +566,7 @@ window.quickAiAction = quickAiAction;
 window.saveAiToNote = saveAiToNote;
 window.updateStar = updateStar;
 window.initFlashcards = initFlashcards;
+window.getCurrentFlashcardWord = getCurrentFlashcardWord;
 window.flipCard = flipCard;
 window.nextCard = nextCard;
 window.prevCard = prevCard;
@@ -563,3 +574,4 @@ window.saveFlashcardNote = saveFlashcardNote;
 window.checkQuizAnswer = checkQuizAnswer;
 window.submitTranslation = submitTranslation;
 window.updateSaveButton = updateSaveButton;
+window.openGeminiChat = openAiChat;

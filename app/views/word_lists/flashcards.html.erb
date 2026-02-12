@@ -48,7 +48,7 @@
           <div class="d-flex gap-2 flex-wrap justify-content-center">
             <button class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#aiChatModal"
                     onclick="openAiChatForCurrentFlashcard()">
-              Hỏi AI
+              Hỏi Gemini
             </button>
             <button class="btn btn-outline-secondary btn-sm" onclick="toggleNoteEdit()">Sửa Note</button>
           </div>
@@ -66,7 +66,7 @@
       document.getElementById('fcNoteEditArea').classList.toggle('d-none');
     }
     function openAiChatForCurrentFlashcard() {
-      const word = flashcardWords[flashcardIndex];
+      const word = window.getCurrentFlashcardWord ? window.getCurrentFlashcardWord() : null;
       if (word) openAiChat(word.word, word.phonetic, word.meaning, word.id, word.word_list_id);
     }
     // Gọi trực tiếp thay vì DOMContentLoaded (Turbo thay thế body, DOMContentLoaded không fire lại)
