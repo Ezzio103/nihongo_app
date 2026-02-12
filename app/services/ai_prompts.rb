@@ -1,5 +1,8 @@
 # Tất cả prompts cho AI - tách riêng để dễ chỉnh sửa
 module AiPrompts
+  MAX_CHAT_MESSAGES = 20
+  MAX_CHAT_CONTEXT_CHARS = 12_000
+
   # Rule chung cho tất cả prompt
   SYSTEM_RULE = <<~PROMPT
     Bạn là trợ lý học tiếng Nhật. Quy tắc trả lời:
@@ -119,16 +122,38 @@ module AiPrompts
                 ""
               end
 
-    formatted_messages = messages.map do |msg|
-      role = msg[:role] == "user" ? "Người học" : "Trợ lý"
-      "#{role}: #{msg[:content]}"
-    end.join("\n")
+    normalized_messages = Array(messages).map do |msg|
+      role = (msg[:role] || msg["role"]).to_s
+      content = (msg[:content] || msg["content"]).to_s
+      { role: role, content: content }
+    end.reject { |m| m[:content].blank? }
+
+    selected = []
+    used_chars = 0
+
+    normalized_messages.reverse_each do |msg|
+      break if selected.length >= MAX_CHAT_MESSAGES
+
+      role_text = msg[:role] == "user" ? "Người học" : "Trợ lý"
+      line = "#{role_text}: #{msg[:content]}"
+      line_size = line.length + 1
+      break if used_chars + line_size > MAX_CHAT_CONTEXT_CHARS
+
+      selected << line
+      used_chars += line_size
+    end
+
+    selected.reverse!
+    skipped_count = normalized_messages.length - selected.length
+    skipped_notice = skipped_count.positive? ? "(Đã lược bớt #{skipped_count} tin nhắn cũ để giữ ngữ cảnh mới nhất.)\n" : ""
+    formatted_messages = selected.join("\n")
 
     <<~PROMPT
       #{SYSTEM_RULE}
 
       #{context}
       Lịch sử hội thoại:
+      #{skipped_notice}
       #{formatted_messages}
 
       Hãy trả lời câu hỏi mới nhất của người học.
