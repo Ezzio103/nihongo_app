@@ -155,7 +155,7 @@
           options = shuffleArray(options);
 
           // Set correct answer
-          quizCorrectId = currentQuizWord.id;
+          window.quizCorrectId = currentQuizWord.id;
 
           const buttons = document.querySelectorAll('.quiz-option');
           buttons.forEach((btn, i) => {
@@ -185,7 +185,7 @@
         const originalCheckQuizAnswer = window.checkQuizAnswer;
         window.checkQuizAnswer = function(selectedId, btnElement) {
           quizTotal++;
-          if (selectedId === quizCorrectId) {
+          if (selectedId === window.quizCorrectId) {
             quizCorrect++;
           }
           document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;

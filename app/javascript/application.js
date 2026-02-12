@@ -437,27 +437,27 @@ async function saveFlashcardNote() {
 }
 
 // ====== QUIZ ======
-let quizCorrectId = null;
+window.quizCorrectId = null;
 
 function checkQuizAnswer(selectedId, btnElement) {
   const buttons = document.querySelectorAll('.quiz-option');
   buttons.forEach(btn => {
     btn.disabled = true;
     const id = parseInt(btn.dataset.optionId);
-    if (id === quizCorrectId) {
+    if (id === window.quizCorrectId) {
       btn.classList.remove('btn-outline-primary');
       btn.classList.add('btn-success');
-    } else if (id === selectedId && id !== quizCorrectId) {
+    } else if (id === selectedId && id !== window.quizCorrectId) {
       btn.classList.remove('btn-outline-primary');
       btn.classList.add('btn-danger');
     }
   });
 
   const resultDiv = document.getElementById('quizResult');
-  const correctButton = Array.from(buttons).find((btn) => parseInt(btn.dataset.optionId) === quizCorrectId);
+  const correctButton = Array.from(buttons).find((btn) => parseInt(btn.dataset.optionId) === window.quizCorrectId);
   const correctText = correctButton ? escapeHtml(correctButton.textContent.trim()) : '';
   if (resultDiv) {
-    if (selectedId === quizCorrectId) {
+    if (selectedId === window.quizCorrectId) {
       resultDiv.innerHTML = `<div class="alert alert-success">Ch\u00EDnh x\u00E1c!<br><small>\u0110\u00E1p \u00E1n \u0111\u00FAng: <strong>${correctText}</strong></small></div>`;
     } else {
       resultDiv.innerHTML = `<div class="alert alert-danger">Sai r\u1ED3i!<br><small>\u0110\u00E1p \u00E1n \u0111\u00FAng: <strong>${correctText}</strong></small></div>`;

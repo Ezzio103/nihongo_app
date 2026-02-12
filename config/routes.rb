@@ -44,6 +44,10 @@ Rails.application.routes.draw do
   post "ai/translation_sentence", to: "ai#translation_sentence", as: :ai_translation_sentence
   post "ai/evaluate_translation", to: "ai#evaluate_translation", as: :ai_evaluate_translation
 
+  # Gemini sandbox độc lập để test API riêng
+  get "gemini_sandbox", to: "gemini_sandbox#index", as: :gemini_sandbox
+  post "gemini_sandbox/run", to: "gemini_sandbox#run", as: :gemini_sandbox_run
+
   # Search across all lists
   get "search", to: "words#search", as: :search_words
 

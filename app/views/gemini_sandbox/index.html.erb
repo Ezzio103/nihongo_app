@@ -1,0 +1,43 @@
+<% content_for(:title, "Gemini Sandbox") %>
+
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body">
+        <h3 class="fw-bold mb-2">Gemini Sandbox (test độc lập)</h3>
+        <p class="text-muted mb-1">Model: <code>gemini-2.5-flash</code></p>
+        <p class="text-muted mb-0">Số API key đang nhận được từ ENV: <strong><%= @keys_count %></strong></p>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <%= form_with url: gemini_sandbox_run_path, method: :post do |f| %>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Prompt test</label>
+            <%= f.text_area :prompt, value: @prompt, class: "form-control", rows: 6, placeholder: "Nhập prompt để test Gemini API..." %>
+          </div>
+          <div class="d-flex gap-2">
+            <%= f.submit "Gửi test Gemini", class: "btn btn-primary" %>
+            <%= link_to "Làm mới", gemini_sandbox_path, class: "btn btn-outline-secondary" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <% if @error.present? %>
+      <div class="alert alert-danger mt-3 mb-0">
+        <strong>Lỗi:</strong> <%= @error %>
+      </div>
+    <% end %>
+
+    <% if @result.present? %>
+      <div class="card border-0 shadow-sm mt-3">
+        <div class="card-header bg-success text-white">Kết quả trả về</div>
+        <div class="card-body">
+          <pre style="white-space: pre-wrap; margin-bottom: 0;"><%= @result %></pre>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
