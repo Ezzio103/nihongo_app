@@ -71,7 +71,12 @@
     }
     // Gọi trực tiếp thay vì DOMContentLoaded (Turbo thay thế body, DOMContentLoaded không fire lại)
     const words = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id]) %>;
-    initFlashcards(words);
+    // Wait for application.js module to load (may not be ready on first page load)
+    if (window._nihongoReady) {
+      initFlashcards(words);
+    } else {
+      window.addEventListener('nihongo:ready', function() { initFlashcards(words); }, { once: true });
+    }
   </script>
 <% else %>
   <div class="text-center py-5">

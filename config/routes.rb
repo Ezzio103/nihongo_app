@@ -43,6 +43,10 @@ Rails.application.routes.draw do
   post "ai/template_note", to: "ai#template_note", as: :ai_template_note
   post "ai/translation_sentence", to: "ai#translation_sentence", as: :ai_translation_sentence
   post "ai/evaluate_translation", to: "ai#evaluate_translation", as: :ai_evaluate_translation
+  post "ai/custom_prompt", to: "ai#custom_prompt", as: :ai_custom_prompt
+
+  # Custom prompts management
+  resources :custom_prompts, only: [:index, :create, :update, :destroy]
 
   # Gemini sandbox độc lập để test API riêng
   get "gemini_sandbox", to: "gemini_sandbox#index", as: :gemini_sandbox

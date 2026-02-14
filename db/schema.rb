@@ -10,9 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_02_11_065526) do
+ActiveRecord::Schema[8.0].define(version: 2026_02_14_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "custom_prompts", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.text "prompt_template", null: false
+    t.integer "position", default: 0
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "position"], name: "index_custom_prompts_on_user_id_and_position"
+    t.index ["user_id"], name: "index_custom_prompts_on_user_id"
+  end
 
   create_table "users", force: :cascade do |t|
     t.string "email", null: false
@@ -51,6 +62,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_11_065526) do
     t.index ["word_type"], name: "index_words_on_word_type"
   end
 
+  add_foreign_key "custom_prompts", "users"
   add_foreign_key "word_lists", "users"
   add_foreign_key "words", "word_lists"
 end

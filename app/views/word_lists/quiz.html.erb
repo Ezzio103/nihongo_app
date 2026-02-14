@@ -212,7 +212,12 @@
         }
 
         // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
-        initQuiz();
+        // Wait for application.js module to load
+        if (window._nihongoReady) {
+          initQuiz();
+        } else {
+          window.addEventListener('nihongo:ready', function() { initQuiz(); }, { once: true });
+        }
       </script>
     <% end %>
   </div>

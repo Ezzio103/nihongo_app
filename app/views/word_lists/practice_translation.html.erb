@@ -169,7 +169,12 @@
         }
 
         // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
-        initPractice();
+        // Wait for application.js module to load
+        if (window._nihongoReady) {
+          initPractice();
+        } else {
+          window.addEventListener('nihongo:ready', function() { initPractice(); }, { once: true });
+        }
       </script>
     <% end %>
   </div>

@@ -252,7 +252,7 @@ async function saveAiToNote() {
 
       const data = await response.json();
       if (data.success) {
-        alert('\u0110\u00E3 l\u01B0u v\u00E0o ghi ch\u00FA c\u1EE7a t\u1EEB!');
+        markSavedMessages(checkboxes);
       } else {
         alert('L\u1ED7i khi l\u01B0u: ' + (data.errors || []).join(', '));
       }
@@ -274,7 +274,7 @@ async function saveAiToNote() {
 
       const data = await response.json();
       if (data.success) {
-        alert('\u0110\u00E3 l\u01B0u v\u00E0o ghi ch\u00FA t\u1ED5ng!');
+        markSavedMessages(checkboxes);
       } else {
         alert('L\u1ED7i khi l\u01B0u.');
       }
@@ -288,6 +288,35 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+// Mark saved messages: uncheck checkbox and show checkmark
+function markSavedMessages(checkboxes) {
+  checkboxes.forEach(cb => {
+    cb.checked = false;
+    cb.disabled = true;
+    const label = cb.nextElementSibling;
+    if (label) {
+      label.textContent = '\u2713 \u0110\u00E3 l\u01B0u';
+      label.classList.remove('text-muted');
+      label.classList.add('text-success', 'fw-semibold');
+    }
+  });
+  updateSaveButton();
+}
+
+// Custom AI prompt action
+async function customAiAction(promptId) {
+  const word = aiCurrentWord || '';
+  const phonetic = aiCurrentPhonetic || '';
+  const meaning = aiCurrentMeaning || '';
+
+  await callAiEndpoint('/ai/custom_prompt', {
+    custom_prompt_id: promptId,
+    word: word,
+    phonetic: phonetic,
+    meaning: meaning
+  });
 }
 
 // ====== STAR RATING ======
@@ -518,27 +547,41 @@ document.addEventListener('turbo:load', () => {
   const aiInput = document.getElementById('aiChatInput');
   if (aiInput && !aiInput.dataset.boundEnter) {
     aiInput.dataset.boundEnter = '1';
+    // Prevent sending during IME composition (Vietnamese/Japanese input)
+    let isComposing = false;
+    aiInput.addEventListener('compositionstart', () => { isComposing = true; });
+    aiInput.addEventListener('compositionend', () => { isComposing = false; });
     aiInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.shiftKey && !isComposing && !e.isComposing) {
         e.preventDefault();
         const message = aiInput.value.trim();
         if (message) {
           sendAiMessage(message);
           aiInput.value = '';
+          aiInput.style.height = 'auto';
         }
       }
+      // Shift+Enter: let default behavior insert newline (textarea)
+    });
+    // Auto-resize textarea as user types
+    aiInput.addEventListener('input', () => {
+      aiInput.style.height = 'auto';
+      aiInput.style.height = Math.min(aiInput.scrollHeight, 120) + 'px';
     });
   }
 
   // AI Chat Send button click
-  const sendBtn = document.querySelector('#aiChatModal .btn-primary[type="button"]');
-  if (sendBtn && !sendBtn.hasAttribute('data-prompt') && !sendBtn.dataset.boundSend) {
+  const sendBtn = document.getElementById('aiChatSendBtn');
+  if (sendBtn && !sendBtn.dataset.boundSend) {
     sendBtn.dataset.boundSend = '1';
     sendBtn.addEventListener('click', () => {
-      const message = aiInput.value.trim();
+      const aiIn = document.getElementById('aiChatInput');
+      if (!aiIn) return;
+      const message = aiIn.value.trim();
       if (message) {
         sendAiMessage(message);
-        aiInput.value = '';
+        aiIn.value = '';
+        aiIn.style.height = 'auto';
       }
     });
   }
@@ -575,3 +618,8 @@ window.checkQuizAnswer = checkQuizAnswer;
 window.submitTranslation = submitTranslation;
 window.updateSaveButton = updateSaveButton;
 window.openGeminiChat = openAiChat;
+window.customAiAction = customAiAction;
+
+// Signal that all functions are ready
+window.dispatchEvent(new Event('nihongo:ready'));
+window._nihongoReady = true;

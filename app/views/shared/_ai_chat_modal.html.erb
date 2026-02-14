@@ -15,7 +15,11 @@
       <div class="modal-body">
         <!-- Quick Action Buttons -->
         <div class="mb-3" id="aiQuickActions">
-          <p class="text-muted small mb-2">Chọn hành động nhanh:</p>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <p class="text-muted small mb-0">Chọn hành động nhanh:</p>
+            <%= link_to "⚙ Tùy chỉnh", custom_prompts_path, class: "btn btn-outline-secondary btn-sm py-0 px-2",
+                style: "font-size: 0.75rem;", data: { bs_dismiss: "modal" } %>
+          </div>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickAiAction('explain')">
               Giải thích
@@ -32,6 +36,16 @@
             <button type="button" class="btn btn-outline-info btn-sm" onclick="quickAiAction('free')">
               Hỏi tự do
             </button>
+            <% if defined?(current_user) && current_user&.custom_prompts&.any? %>
+              <span class="border-start ms-1 ps-2"></span>
+              <% current_user.custom_prompts.ordered.each do |cp| %>
+                <button type="button" class="btn btn-outline-warning btn-sm"
+                        onclick="customAiAction(<%= cp.id %>)"
+                        title="<%= j cp.prompt_template.truncate(100) %>">
+                  <%= cp.name %>
+                </button>
+              <% end %>
+            <% end %>
           </div>
         </div>
 
@@ -45,14 +59,16 @@
           </div>
         </div>
 
-        <!-- Input Area -->
+        <!-- Input Area (textarea for multi-line + Shift+Enter) -->
         <div class="input-group">
-          <input type="text" class="form-control" placeholder="Nhập câu hỏi của bạn..."
-                 id="aiChatInput">
-          <button class="btn btn-primary" type="button" onclick="var msg=document.getElementById('aiChatInput').value.trim(); if(msg){sendAiMessage(msg); document.getElementById('aiChatInput').value='';}">
+          <textarea class="form-control" placeholder="Nhập câu hỏi... (Shift+Enter để xuống dòng)"
+                    id="aiChatInput" rows="1"
+                    style="resize: none; overflow-y: hidden; max-height: 120px;"></textarea>
+          <button class="btn btn-primary" type="button" id="aiChatSendBtn">
             Gửi
           </button>
         </div>
+        <small class="text-muted mt-1 d-block">Enter = gửi &middot; Shift+Enter = xuống dòng</small>
       </div>
 
       <!-- Footer -->

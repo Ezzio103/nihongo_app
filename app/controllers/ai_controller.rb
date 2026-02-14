@@ -95,4 +95,23 @@ class AiController < ApplicationController
     result = GeminiService.evaluate_translation(word, vietnamese_sentence, user_translation, meaning)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
+
+  # POST /ai/custom_prompt
+  def custom_prompt
+    prompt = current_user.custom_prompts.find_by(id: params[:custom_prompt_id])
+    unless prompt
+      render json: { success: false, error: "Không tìm thấy prompt." }, status: :not_found
+      return
+    end
+
+    word = params[:word].to_s.strip
+    phonetic = params[:phonetic].to_s.strip
+    meaning = params[:meaning].to_s.strip
+
+    rendered = prompt.render_prompt(word: word, phonetic: phonetic, meaning: meaning)
+    full_prompt = "#{AiPrompts::SYSTEM_RULE}\n\n#{rendered}"
+
+    result = GeminiService.call_api(full_prompt)
+    render json: { success: result[:success], response: result[:content], error: result[:error] }
+  end
 end
