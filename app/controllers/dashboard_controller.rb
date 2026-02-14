@@ -25,6 +25,10 @@ class DashboardController < ApplicationController
     # Tổng cộng: 3 queries thay vì N+1
   end
 
+  def show_general_note
+    render json: { general_note: current_user.general_note || "" }
+  end
+
   def update_general_note
     new_note = if params[:append] == "true" || params[:append] == true
                  current_note = current_user.general_note || ""

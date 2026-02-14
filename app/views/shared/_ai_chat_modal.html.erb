@@ -17,8 +17,11 @@
         <div class="mb-3" id="aiQuickActions">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <p class="text-muted small mb-0">Chọn hành động nhanh:</p>
-            <%= link_to "⚙ Tùy chỉnh", custom_prompts_path, class: "btn btn-outline-secondary btn-sm py-0 px-2",
-                style: "font-size: 0.75rem;", data: { bs_dismiss: "modal" } %>
+            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2"
+                    style="font-size: 0.75rem;"
+                    onclick="closeModalAndNavigate('<%= custom_prompts_path %>')">
+              ⚙ Tùy chỉnh
+            </button>
           </div>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-primary btn-sm" onclick="quickAiAction('explain')">
@@ -73,13 +76,26 @@
 
       <!-- Footer -->
       <div class="modal-footer justify-content-between">
-        <div>
+        <div class="d-flex gap-2 align-items-center">
           <button type="button" class="btn btn-success btn-sm" id="aiSaveBtn" onclick="saveAiToNote()" disabled>
             Lưu vào Note
           </button>
-          <small class="text-muted ms-2">Chọn các tin nhắn để lưu</small>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="aiEditNoteBtn" onclick="openNoteEditor()">
+            ✏ Sửa Note
+          </button>
+          <small class="text-muted">Chọn tin nhắn để lưu</small>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+      </div>
+
+      <!-- Inline Note Editor (hidden by default) -->
+      <div class="d-none border-top p-3" id="aiNoteEditorArea">
+        <h6 class="mb-2" id="aiNoteEditorTitle">Sửa ghi chú</h6>
+        <textarea class="form-control mb-2" id="aiNoteEditorText" rows="5"></textarea>
+        <div class="d-flex gap-2">
+          <button class="btn btn-success btn-sm" onclick="saveNoteFromEditor()">Lưu</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="closeNoteEditor()">Hủy</button>
+        </div>
       </div>
 
       <!-- Hidden fields for context -->

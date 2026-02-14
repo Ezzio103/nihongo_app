@@ -30,14 +30,22 @@
       <% end %>
 
       <%= link_to "Export Excel", export_excel_word_list_path(@word_list), class: "btn btn-outline-info btn-sm" %>
+      <%
+        filter_params = {}
+        filter_params[:star] = params[:star] if params[:star].present?
+        filter_params[:word_type] = params[:word_type] if params[:word_type].present?
+        filter_params[:sort] = params[:sort] if params[:sort].present?
+        filter_params[:range_from] = params[:range_from] if params[:range_from].present?
+        filter_params[:range_to] = params[:range_to] if params[:range_to].present?
+      %>
       <%= button_to "Xáo trộn", shuffle_word_list_path(@word_list), method: :post, class: "btn btn-outline-warning btn-sm", form_class: "d-inline" %>
-      <%= link_to flashcards_word_list_path(@word_list), class: "btn btn-success btn-sm" do %>
+      <%= link_to flashcards_word_list_path(@word_list, **filter_params), class: "btn btn-success btn-sm" do %>
         Flash Card
       <% end %>
-      <%= link_to quiz_word_list_path(@word_list), class: "btn btn-info btn-sm text-white" do %>
+      <%= link_to quiz_word_list_path(@word_list, **filter_params), class: "btn btn-info btn-sm text-white" do %>
         Trắc nghiệm
       <% end %>
-      <%= link_to practice_translation_word_list_path(@word_list), class: "btn btn-secondary btn-sm" do %>
+      <%= link_to practice_translation_word_list_path(@word_list, **filter_params), class: "btn btn-secondary btn-sm" do %>
         Luyện dịch
       <% end %>
     </div>
@@ -62,12 +70,23 @@
       </div>
       <div class="col-md-2">
         <label class="form-label small text-muted">Sắp xếp</label>
-        <%= f.select :sort, options_for_select([["Mặc định", "default"], ["Ngày tạo", "date"], ["Thứ tự", "display_order"]], params[:sort]), {}, class: "form-select form-select-sm" %>
+        <%= f.select :sort, options_for_select([["Mặc định (ID)", "default"], ["Ngày tạo", "date"], ["Thứ tự (xáo trộn)", "display_order"]], params[:sort]), {}, class: "form-select form-select-sm" %>
       </div>
       <div class="col-md-3">
         <div class="d-flex gap-1">
           <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc</button>
           <%= link_to "Xóa bộ lọc", word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
+        </div>
+      </div>
+
+      <!-- Range filter row -->
+      <div class="col-md-3">
+        <label class="form-label small text-muted">Khoảng hiển thị</label>
+        <div class="d-flex gap-1 align-items-center">
+          <%= f.number_field :range_from, value: params[:range_from], class: "form-control form-control-sm", placeholder: "Từ", min: 1, style: "width: 70px;" %>
+          <span class="text-muted">–</span>
+          <%= f.number_field :range_to, value: params[:range_to], class: "form-control form-control-sm", placeholder: "Đến", min: 1, style: "width: 70px;" %>
+          <small class="text-muted text-nowrap">/ <%= @total_word_count %></small>
         </div>
       </div>
     <% end %>
@@ -92,9 +111,10 @@
           </tr>
         </thead>
         <tbody>
+          <% offset = (@range_from || 1) - 1 %>
           <% @words.each_with_index do |word, index| %>
             <tr id="word_<%= word.id %>">
-              <td class="text-muted small"><%= index + 1 %></td>
+              <td class="text-muted small"><%= offset + index + 1 %></td>
               <td class="fw-semibold"><%= word.word %></td>
               <td class="text-muted"><%= word.phonetic %></td>
               <td><%= word.meaning %></td>

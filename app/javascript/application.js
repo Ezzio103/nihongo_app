@@ -319,6 +319,114 @@ async function customAiAction(promptId) {
   });
 }
 
+// Close modal then navigate (avoid aria-hidden focus trap)
+function closeModalAndNavigate(url) {
+  const modalEl = document.getElementById('aiChatModal');
+  if (modalEl) {
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) {
+      modalEl.addEventListener('hidden.bs.modal', () => {
+        window.location.href = url;
+      }, { once: true });
+      modal.hide();
+      return;
+    }
+  }
+  window.location.href = url;
+}
+
+// ====== NOTE EDITOR IN AI POPUP ======
+async function openNoteEditor() {
+  const editorArea = document.getElementById('aiNoteEditorArea');
+  const editorText = document.getElementById('aiNoteEditorText');
+  const editorTitle = document.getElementById('aiNoteEditorTitle');
+  if (!editorArea || !editorText) return;
+
+  const wordId = document.getElementById('aiChatWordId').value;
+  const wordListId = document.getElementById('aiChatWordListId').value;
+
+  if (wordId && wordListId) {
+    editorTitle.textContent = 'Sửa ghi chú từ: ' + (aiCurrentWord || '');
+    try {
+      const resp = await fetch(`/word_lists/${wordListId}/words/${wordId}.json`, { headers: { 'Accept': 'application/json' } });
+      const data = await resp.json();
+      editorText.value = data.note || '';
+    } catch (e) {
+      editorText.value = '';
+    }
+  } else {
+    editorTitle.textContent = 'Sửa ghi chú chung';
+    try {
+      const resp = await fetch('/general_note.json', { headers: { 'Accept': 'application/json' } });
+      const data = await resp.json();
+      editorText.value = data.general_note || '';
+    } catch (e) {
+      editorText.value = '';
+    }
+  }
+
+  editorArea.classList.remove('d-none');
+}
+
+async function saveNoteFromEditor() {
+  const editorText = document.getElementById('aiNoteEditorText');
+  if (!editorText) return;
+
+  const wordId = document.getElementById('aiChatWordId').value;
+  const wordListId = document.getElementById('aiChatWordListId').value;
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+  try {
+    let response;
+    if (wordId && wordListId) {
+      response = await fetch(`/word_lists/${wordListId}/words/${wordId}/update_note`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken, 'Accept': 'application/json' },
+        body: JSON.stringify({ note: editorText.value })
+      });
+    } else {
+      response = await fetch('/general_note', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken, 'Accept': 'application/json' },
+        body: JSON.stringify({ general_note: editorText.value })
+      });
+    }
+
+    const data = await response.json();
+    if (data.success) {
+      closeNoteEditor();
+      const saveBtn = document.getElementById('aiEditNoteBtn');
+      if (saveBtn) {
+        saveBtn.textContent = '✓ Đã lưu note';
+        saveBtn.classList.add('btn-success');
+        saveBtn.classList.remove('btn-outline-primary');
+        setTimeout(() => {
+          saveBtn.textContent = '✏ Sửa Note';
+          saveBtn.classList.remove('btn-success');
+          saveBtn.classList.add('btn-outline-primary');
+        }, 2000);
+      }
+    } else {
+      alert('Lỗi khi lưu: ' + ((data.errors || []).join(', ') || 'Unknown error'));
+    }
+  } catch (e) {
+    alert('Lỗi kết nối khi lưu note.');
+  }
+}
+
+function closeNoteEditor() {
+  const editorArea = document.getElementById('aiNoteEditorArea');
+  if (editorArea) editorArea.classList.add('d-none');
+}
+
+// ====== GENERAL NOTE TOGGLE (dashboard) ======
+function toggleGeneralNote() {
+  const editDiv = document.getElementById('generalNoteEdit');
+  const displayDiv = document.getElementById('generalNoteDisplay');
+  if (editDiv) editDiv.classList.toggle('d-none');
+  if (displayDiv) displayDiv.classList.toggle('d-none');
+}
+
 // ====== STAR RATING ======
 async function updateStar(wordListId, wordId, star) {
   const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
@@ -586,19 +694,7 @@ document.addEventListener('turbo:load', () => {
     });
   }
 
-  // General note toggle
-  const editBtn = document.querySelector('[data-toggle-target]');
-  if (editBtn && !editBtn.dataset.boundToggle) {
-    editBtn.dataset.boundToggle = '1';
-    editBtn.addEventListener('click', () => {
-      const target = document.getElementById('generalNoteEdit');
-      const display = document.getElementById('generalNoteDisplay');
-      if (target) {
-        target.classList.toggle('d-none');
-        if (display) display.classList.toggle('d-none');
-      }
-    });
-  }
+  // General note toggle is now handled by inline onclick -> toggleGeneralNote()
 });
 
 // Make functions globally accessible
@@ -619,6 +715,11 @@ window.submitTranslation = submitTranslation;
 window.updateSaveButton = updateSaveButton;
 window.openGeminiChat = openAiChat;
 window.customAiAction = customAiAction;
+window.closeModalAndNavigate = closeModalAndNavigate;
+window.openNoteEditor = openNoteEditor;
+window.saveNoteFromEditor = saveNoteFromEditor;
+window.closeNoteEditor = closeNoteEditor;
+window.toggleGeneralNote = toggleGeneralNote;
 
 // Signal that all functions are ready
 window.dispatchEvent(new Event('nihongo:ready'));

@@ -15,12 +15,31 @@ class WordListsController < ApplicationController
   end
 
   def show
-    @words = @word_list.words.ordered
+    @words = @word_list.words
     @words = @words.search_word(params[:q]) if params[:q].present?
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = @words.by_type(params[:word_type]) if params[:word_type].present?
+
+    # Sort
+    @words = case params[:sort]
+             when "date" then @words.order(created_at: :desc)
+             when "display_order" then @words.order(:display_order)
+             else @words.order(:id)  # default = import order
+             end
+
     @words = @words.load
     @total_word_count = @words.size
+
+    # Range filter (after loading to work on filtered list indices)
+    if params[:range_from].present? || params[:range_to].present?
+      from = [params[:range_from].to_i, 1].max - 1  # convert to 0-based index
+      to = params[:range_to].present? ? [params[:range_to].to_i, @total_word_count].min - 1 : @total_word_count - 1
+      to = [@total_word_count - 1, to].min  # clamp to max
+      from = [from, to].min  # ensure from <= to
+      @words = @words[from..to] || []
+      @range_from = from + 1
+      @range_to = to + 1
+    end
   end
 
   def new
@@ -157,9 +176,12 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/flashcards
   def flashcards
-    @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id, :display_order).ordered
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id, :display_order)
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = @words.by_type(params[:word_type]) if params[:word_type].present?
+    @words = apply_sort(@words)
+    @words = @words.load
+    @words = apply_range(@words)
 
     respond_to do |format|
       format.html
@@ -169,9 +191,11 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/quiz
   def quiz
-    @words = @word_list.words.select(:id, :word, :phonetic, :meaning).ordered
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning)
     @words = @words.by_star(params[:star]) if params[:star].present?
+    @words = apply_sort(@words)
     @words = @words.load
+    @words = apply_range(@words)
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for quiz."
@@ -237,7 +261,10 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/practice_translation
   def practice_translation
-    @words = @word_list.words.select(:id, :word, :phonetic, :meaning).ordered
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning)
+    @words = apply_sort(@words)
+    @words = @words.load
+    @words = apply_range(@words)
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for practice."
@@ -293,6 +320,26 @@ class WordListsController < ApplicationController
     return 1 if value.blank?
     star = value.to_i
     star.between?(1, 4) ? star : 1
+  end
+
+  def apply_sort(scope)
+    case params[:sort]
+    when "date" then scope.order(created_at: :desc)
+    when "display_order" then scope.order(:display_order)
+    else scope.order(:id)
+    end
+  end
+
+  def apply_range(words_array)
+    return words_array unless params[:range_from].present? || params[:range_to].present?
+    total = words_array.size
+    return words_array if total == 0
+
+    from = [params[:range_from].to_i, 1].max - 1
+    to = params[:range_to].present? ? [params[:range_to].to_i, total].min - 1 : total - 1
+    to = [total - 1, to].min
+    from = [from, to].min
+    words_array[from..to] || []
   end
 
   def determine_quiz_direction

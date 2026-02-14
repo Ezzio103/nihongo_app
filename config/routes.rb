@@ -16,6 +16,7 @@ Rails.application.routes.draw do
 
   # General note
   patch "general_note", to: "dashboard#update_general_note", as: :update_general_note
+  get "general_note", to: "dashboard#show_general_note", as: :show_general_note
 
   resources :word_lists do
     member do
