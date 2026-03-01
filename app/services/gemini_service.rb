@@ -1,7 +1,7 @@
 # Gemini AI Service với failover 3 API keys
 # Đã tối ưu: không memoize api_keys để tránh cache rỗng, tăng timeout, xử lý lỗi tốt hơn
 class GeminiService
-  API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+  API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent"
 
   class << self
     # Không memoize - luôn đọc fresh từ ENV để tránh cache rỗng khi boot

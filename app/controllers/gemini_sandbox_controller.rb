@@ -7,14 +7,14 @@ class GeminiSandboxController < ApplicationController
     @error = nil
     @http_status = nil
     @api_key = ""
-    @model = "gemini-2.5-flash"
+    @model = "gemini-3-flash-preview"
     @debug_info = nil
   end
 
   def run
     @prompt = params[:prompt].to_s.strip
     @api_key = params[:api_key].to_s.strip
-    @model = params[:model].to_s.strip.presence || "gemini-2.5-flash"
+    @model = params[:model].to_s.strip.presence || "gemini-3-flash-preview"
     @debug_info = nil
 
     if @prompt.blank?
