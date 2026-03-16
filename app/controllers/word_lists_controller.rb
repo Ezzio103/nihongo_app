@@ -4,7 +4,8 @@ class WordListsController < ApplicationController
     :show, :edit, :update, :destroy,
     :import_excel, :export_excel,
     :flashcards, :quiz, :quiz_answer,
-    :practice_translation, :shuffle
+    :practice_translation, :shuffle,
+    :batch_ai_action
   ]
 
   def index
@@ -292,6 +293,49 @@ class WordListsController < ApplicationController
     respond_to do |format|
       format.html { redirect_to @word_list, notice: "Words shuffled successfully." }
       format.json { render json: { success: true, message: "Words shuffled." } }
+    end
+  end
+
+  # POST /word_lists/:id/batch_ai_action
+  # Process a single word's AI action (called repeatedly from JS)
+  def batch_ai_action
+    word = @word_list.words.find_by(id: params[:word_id])
+    unless word
+      render json: { success: false, error: "Không tìm thấy từ." }, status: :not_found
+      return
+    end
+
+    action_type = params[:action_type].to_s
+    result = case action_type
+             when "explain"
+               GeminiService.explain_word(word.word, word.phonetic.to_s, word.meaning.to_s)
+             when "example"
+               GeminiService.get_examples(word.word, word.phonetic.to_s, word.meaning.to_s)
+             when "sample_note"
+               GeminiService.get_template_note(word.word, word.phonetic.to_s, word.meaning.to_s)
+             when "custom"
+               prompt = current_user.custom_prompts.find_by(id: params[:custom_prompt_id])
+               unless prompt
+                 render json: { success: false, error: "Không tìm thấy prompt." }, status: :not_found
+                 return
+               end
+               rendered = prompt.render_prompt(word: word.word, phonetic: word.phonetic.to_s, meaning: word.meaning.to_s)
+               full_prompt = "#{AiPrompts::SYSTEM_RULE}\n\n#{rendered}"
+               GeminiService.call_api(full_prompt)
+             else
+               { success: false, content: nil, error: "Hành động không hợp lệ." }
+             end
+
+    if result[:success] && result[:content].present?
+      # Append to word note
+      current_note = word.note.to_s
+      separator = current_note.present? ? "\n\n---\n\n" : ""
+      new_note = current_note + separator + result[:content]
+      word.update!(note: new_note)
+
+      render json: { success: true, word_id: word.id, response: result[:content], note: new_note }
+    else
+      render json: { success: false, word_id: word.id, error: result[:error] || "Lỗi khi gọi AI." }
     end
   end
 

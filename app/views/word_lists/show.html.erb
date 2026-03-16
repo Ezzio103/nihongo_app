@@ -48,6 +48,65 @@
       <%= link_to practice_translation_word_list_path(@word_list, **filter_params), class: "btn btn-secondary btn-sm" do %>
         Luyện dịch
       <% end %>
+      <button type="button" class="btn btn-outline-danger btn-sm" onclick="toggleBatchPanel()">
+        Batch AI
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Batch AI Panel (hidden by default) -->
+<div class="card border-0 shadow-sm mb-4 d-none" id="batchAiPanel">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <h6 class="mb-0">Batch AI - Thực hiện hàng loạt</h6>
+    <button type="button" class="btn-close" onclick="toggleBatchPanel()"></button>
+  </div>
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Từ số</label>
+        <input type="number" class="form-control form-control-sm" id="batchFrom" min="1" value="1" style="width: 80px;">
+      </div>
+      <div class="col-auto d-flex align-items-end pb-1">
+        <span class="text-muted">–</span>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Đến số</label>
+        <input type="number" class="form-control form-control-sm" id="batchTo" min="1" value="<%= @total_word_count %>" style="width: 80px;">
+      </div>
+      <div class="col-auto">
+        <label class="form-label small text-muted mb-1">Chức năng</label>
+        <select class="form-select form-select-sm" id="batchAction">
+          <option value="explain">Giải thích</option>
+          <option value="example">Cho ví dụ</option>
+          <option value="sample_note" selected>Lấy note mẫu</option>
+          <% if current_user.custom_prompts.any? %>
+            <optgroup label="Custom Prompts">
+              <% current_user.custom_prompts.ordered.each do |cp| %>
+                <option value="custom_<%= cp.id %>"><%= cp.name %></option>
+              <% end %>
+            </optgroup>
+          <% end %>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button type="button" class="btn btn-danger btn-sm" id="batchStartBtn" onclick="startBatchAi()">
+          Bắt đầu
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="batchStopBtn" onclick="stopBatchAi()">
+          Dừng lại
+        </button>
+      </div>
+    </div>
+    <div class="mt-3 d-none" id="batchProgress">
+      <div class="d-flex justify-content-between small mb-1">
+        <span id="batchStatusText">Đang xử lý...</span>
+        <span id="batchCounter">0/0</span>
+      </div>
+      <div class="progress" style="height: 6px;">
+        <div class="progress-bar" id="batchProgressBar" role="progressbar" style="width: 0%"></div>
+      </div>
+      <div class="mt-2 small" id="batchLog" style="max-height: 150px; overflow-y: auto;"></div>
     </div>
   </div>
 </div>
@@ -177,3 +236,121 @@
     <%= link_to "Thêm từ mới", new_word_list_word_path(@word_list), class: "btn btn-primary" %>
   </div>
 <% end %>
+
+<script>
+  // Word data for batch processing
+  var batchWordData = <%= raw (@word_list.words.order(:id).select(:id, :word, :phonetic, :meaning).map { |w|
+    { id: w.id, word: w.word, phonetic: w.phonetic.to_s, meaning: w.meaning.to_s }
+  }).to_json %>;
+  var batchWordListId = <%= @word_list.id %>;
+  var batchStopped = false;
+
+  function toggleBatchPanel() {
+    document.getElementById('batchAiPanel').classList.toggle('d-none');
+  }
+
+  function stopBatchAi() {
+    batchStopped = true;
+  }
+
+  async function startBatchAi() {
+    var from = parseInt(document.getElementById('batchFrom').value) || 1;
+    var to = parseInt(document.getElementById('batchTo').value) || batchWordData.length;
+    from = Math.max(1, Math.min(from, batchWordData.length));
+    to = Math.max(from, Math.min(to, batchWordData.length));
+
+    var actionSelect = document.getElementById('batchAction');
+    var actionValue = actionSelect.value;
+    var actionType = actionValue;
+    var customPromptId = null;
+
+    if (actionValue.startsWith('custom_')) {
+      actionType = 'custom';
+      customPromptId = actionValue.replace('custom_', '');
+    }
+
+    var wordsToProcess = batchWordData.slice(from - 1, to);
+    if (wordsToProcess.length === 0) return;
+
+    // Confirm
+    var actionName = actionSelect.options[actionSelect.selectedIndex].text;
+    if (!confirm('Thực hiện "' + actionName + '" cho ' + wordsToProcess.length + ' từ (từ số ' + from + ' đến ' + to + ')?\n\nKết quả sẽ được nối thêm vào ghi chú của mỗi từ.')) {
+      return;
+    }
+
+    batchStopped = false;
+    var startBtn = document.getElementById('batchStartBtn');
+    var stopBtn = document.getElementById('batchStopBtn');
+    var progressDiv = document.getElementById('batchProgress');
+    var progressBar = document.getElementById('batchProgressBar');
+    var statusText = document.getElementById('batchStatusText');
+    var counter = document.getElementById('batchCounter');
+    var logDiv = document.getElementById('batchLog');
+
+    startBtn.classList.add('d-none');
+    stopBtn.classList.remove('d-none');
+    progressDiv.classList.remove('d-none');
+    logDiv.innerHTML = '';
+    var successCount = 0;
+    var failCount = 0;
+    var csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+    for (var i = 0; i < wordsToProcess.length; i++) {
+      if (batchStopped) {
+        addBatchLog('Đã dừng bởi người dùng.', 'warning');
+        break;
+      }
+
+      var w = wordsToProcess[i];
+      var pct = Math.round(((i + 1) / wordsToProcess.length) * 100);
+      progressBar.style.width = pct + '%';
+      counter.textContent = (i + 1) + '/' + wordsToProcess.length;
+      statusText.textContent = 'Đang xử lý: ' + w.word + '...';
+
+      try {
+        var body = { word_id: w.id, action_type: actionType };
+        if (customPromptId) body.custom_prompt_id = customPromptId;
+
+        var response = await fetch('/word_lists/' + batchWordListId + '/batch_ai_action', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+
+        var data = await response.json();
+        if (data.success) {
+          successCount++;
+          addBatchLog(w.word + ' - OK', 'success');
+          // Update note cell in table
+          var noteCell = document.querySelector('#word_' + w.id + ' td:nth-child(5)');
+          if (noteCell && data.note) {
+            noteCell.textContent = data.note.length > 40 ? data.note.substring(0, 40) + '...' : data.note;
+          }
+        } else {
+          failCount++;
+          addBatchLog(w.word + ' - Lỗi: ' + (data.error || 'Unknown'), 'danger');
+        }
+      } catch (e) {
+        failCount++;
+        addBatchLog(w.word + ' - Lỗi kết nối', 'danger');
+      }
+    }
+
+    statusText.textContent = 'Hoàn thành! ' + successCount + ' thành công, ' + failCount + ' lỗi.';
+    startBtn.classList.remove('d-none');
+    stopBtn.classList.add('d-none');
+  }
+
+  function addBatchLog(text, type) {
+    var logDiv = document.getElementById('batchLog');
+    var span = document.createElement('div');
+    span.className = 'text-' + type;
+    span.textContent = text;
+    logDiv.appendChild(span);
+    logDiv.scrollTop = logDiv.scrollHeight;
+  }
+</script>

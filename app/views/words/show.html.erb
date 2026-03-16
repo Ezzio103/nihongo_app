@@ -7,8 +7,25 @@
       <div>
         <small class="text-muted"><%= link_to @word_list.name, word_list_path(@word_list), class: "text-decoration-none" %></small>
         <h3 class="fw-bold mb-0">Chi tiết từ</h3>
+        <% if @word_position && @total_words %>
+          <small class="text-muted">Từ <%= @word_position %>/<%= @total_words %></small>
+        <% end %>
       </div>
       <div class="d-flex gap-2">
+        <% if @prev_word_id %>
+          <%= link_to word_list_word_path(@word_list, @prev_word_id), class: "btn btn-outline-secondary btn-sm", title: "Từ trước" do %>
+            &larr; Trước
+          <% end %>
+        <% else %>
+          <button class="btn btn-outline-secondary btn-sm" disabled>&larr; Trước</button>
+        <% end %>
+        <% if @next_word_id %>
+          <%= link_to word_list_word_path(@word_list, @next_word_id), class: "btn btn-outline-secondary btn-sm", title: "Từ sau" do %>
+            Sau &rarr;
+          <% end %>
+        <% else %>
+          <button class="btn btn-outline-secondary btn-sm" disabled>Sau &rarr;</button>
+        <% end %>
         <%= link_to "Sửa", edit_word_list_word_path(@word_list, @word), class: "btn btn-outline-primary btn-sm" %>
         <%= link_to "Quay lại", word_list_path(@word_list), class: "btn btn-outline-secondary btn-sm" %>
       </div>
@@ -180,4 +197,24 @@
       alert('Lỗi kết nối khi lưu.');
     }
   }
+
+  // Keyboard navigation: left/right arrow keys
+  document.addEventListener('keydown', function(e) {
+    // Skip if user is typing in an input/textarea or a modal is open
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+    if (document.querySelector('.modal.show')) return;
+
+    <% if @prev_word_id %>
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      window.location.href = '<%= word_list_word_path(@word_list, @prev_word_id) %>';
+    }
+    <% end %>
+    <% if @next_word_id %>
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      window.location.href = '<%= word_list_word_path(@word_list, @next_word_id) %>';
+    }
+    <% end %>
+  });
 </script>

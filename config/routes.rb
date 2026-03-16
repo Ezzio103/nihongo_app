@@ -27,6 +27,7 @@ Rails.application.routes.draw do
       post :quiz_answer
       get :practice_translation
       post :shuffle
+      post :batch_ai_action
     end
 
     resources :words do

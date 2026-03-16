@@ -16,6 +16,14 @@ class WordsController < ApplicationController
   end
 
   def show
+    # Find previous and next words in the same list (by id order)
+    all_ids = @word_list.words.order(:id).pluck(:id)
+    current_index = all_ids.index(@word.id)
+    @prev_word_id = current_index && current_index > 0 ? all_ids[current_index - 1] : nil
+    @next_word_id = current_index && current_index < all_ids.length - 1 ? all_ids[current_index + 1] : nil
+    @word_position = current_index ? current_index + 1 : nil
+    @total_words = all_ids.length
+
     respond_to do |format|
       format.html
       format.json { render json: @word }
