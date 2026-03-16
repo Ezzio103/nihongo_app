@@ -212,7 +212,7 @@
                       form: { data: { turbo_confirm: "Bạn có chắc muốn xóa từ '#{word.word}'?" } } %>
                   <button type="button" class="btn btn-outline-info btn-sm"
                           data-bs-toggle="modal" data-bs-target="#aiChatModal"
-                          onclick="openAiChat('<%= word.word %>', '<%= word.phonetic %>', '<%= word.meaning %>', '<%= word.id %>', '<%= @word_list.id %>')"
+                          onclick="openAiChat('<%= j word.word %>', '<%= j word.phonetic.to_s %>', '<%= j word.meaning.to_s %>', '<%= word.id %>', '<%= @word_list.id %>')"
                           title="Hỏi AI">
                     AI
                   </button>
