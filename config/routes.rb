@@ -50,6 +50,9 @@ Rails.application.routes.draw do
   # Custom prompts management
   resources :custom_prompts, only: [:index, :create, :update, :destroy]
 
+  # User API keys management
+  resources :user_api_keys, only: [:index, :create, :update, :destroy]
+
   # Gemini sandbox độc lập để test API riêng
   get "gemini_sandbox", to: "gemini_sandbox#index", as: :gemini_sandbox
   post "gemini_sandbox/run", to: "gemini_sandbox#run", as: :gemini_sandbox_run

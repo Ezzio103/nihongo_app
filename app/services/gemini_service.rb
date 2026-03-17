@@ -13,6 +13,22 @@ class GeminiService
       ].compact
     end
 
+    # Lấy user API keys nếu có
+    def user_api_keys(user_id)
+      return [] if user_id.nil?
+      UserApiKey.active_keys_for_user(user_id)
+    end
+
+    # Kết hợp system keys và user keys
+    def all_available_keys(user_id = nil)
+      keys = api_keys
+      if user_id
+        user_keys = user_api_keys(user_id)
+        keys = keys + user_keys if user_keys.any?
+      end
+      keys
+    end
+
     def current_key_index
       @current_key_index ||= 0
     end
@@ -24,11 +40,12 @@ class GeminiService
     end
 
     # Gọi API Gemini với failover - thử tất cả keys trước khi báo lỗi
-    def call_api(prompt)
-      keys = api_keys
+    # Tham số user_id: ID của user để lấy user API keys (nếu có)
+    def call_api(prompt, user_id: nil)
+      keys = all_available_keys(user_id)
       if keys.empty?
         Rails.logger.error "[GeminiService] Không có API key nào được cấu hình!"
-        return { success: false, error: "Chưa cấu hình API key. Kiểm tra GEMINI_API_KEY_1/2/3 trong Environment Variables." }
+        return { success: false, error: "Chưa cấu hình API key. Kiểm tra GEMINI_API_KEY_1/2/3 trong Environment Variables hoặc thêm API key cá nhân." }
       end
 
       attempts = 0
@@ -36,7 +53,7 @@ class GeminiService
       last_error = nil
 
       while attempts < max_attempts
-        key = keys[current_key_index]
+        key = keys[current_key_index % keys.length]
         result = make_request(key, prompt)
 
         if result[:success]
@@ -62,45 +79,45 @@ class GeminiService
     end
 
     # Giải thích từ
-    def explain_word(word, phonetic = "", meaning = "")
+    def explain_word(word, phonetic = "", meaning = "", user_id: nil)
       prompt = AiPrompts.explain_word(word, phonetic, meaning)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     # Cho ví dụ
-    def get_examples(word, phonetic = "", meaning = "")
+    def get_examples(word, phonetic = "", meaning = "", user_id: nil)
       prompt = AiPrompts.get_examples(word, phonetic, meaning)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     # Lấy note mẫu
-    def get_template_note(word, phonetic = "", meaning = "")
+    def get_template_note(word, phonetic = "", meaning = "", user_id: nil)
       prompt = AiPrompts.template_note(word, phonetic, meaning)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     # Tạo câu luyện dịch
-    def generate_translation_sentence(word, phonetic = "", meaning = "")
+    def generate_translation_sentence(word, phonetic = "", meaning = "", user_id: nil)
       prompt = AiPrompts.generate_translation(word, phonetic, meaning)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     # Chấm bài dịch
-    def evaluate_translation(word, vietnamese_sentence, user_translation, meaning = "")
+    def evaluate_translation(word, vietnamese_sentence, user_translation, meaning = "", user_id: nil)
       prompt = AiPrompts.evaluate_translation(word, vietnamese_sentence, user_translation, meaning)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     # Hỏi tự do
-    def free_question(question, context_word = nil)
+    def free_question(question, context_word = nil, user_id: nil)
       prompt = AiPrompts.free_question(question, context_word)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     # Chat với lịch sử hội thoại
-    def chat(messages, context_word = nil)
+    def chat(messages, context_word = nil, user_id: nil)
       prompt = AiPrompts.chat_with_history(messages, context_word)
-      call_api(prompt)
+      call_api(prompt, user_id: user_id)
     end
 
     private

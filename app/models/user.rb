@@ -4,6 +4,7 @@ class User < ApplicationRecord
   has_many :word_lists, dependent: :destroy
   has_many :words, through: :word_lists
   has_many :custom_prompts, dependent: :destroy
+  has_many :user_api_keys, dependent: :destroy
 
   validates :email, presence: true, uniqueness: true,
             format: { with: URI::MailTo::EMAIL_REGEXP }
