@@ -308,11 +308,11 @@ class WordListsController < ApplicationController
     action_type = params[:action_type].to_s
     result = case action_type
              when "explain"
-               GeminiService.explain_word(word.word, word.phonetic.to_s, word.meaning.to_s)
+               GeminiService.explain_word(word.word, word.phonetic.to_s, word.meaning.to_s, user_id: current_user.id)
              when "example"
-               GeminiService.get_examples(word.word, word.phonetic.to_s, word.meaning.to_s)
+               GeminiService.get_examples(word.word, word.phonetic.to_s, word.meaning.to_s, user_id: current_user.id)
              when "sample_note"
-               GeminiService.get_template_note(word.word, word.phonetic.to_s, word.meaning.to_s)
+               GeminiService.get_template_note(word.word, word.phonetic.to_s, word.meaning.to_s, user_id: current_user.id)
              when "custom"
                prompt = current_user.custom_prompts.find_by(id: params[:custom_prompt_id])
                unless prompt
@@ -321,7 +321,7 @@ class WordListsController < ApplicationController
                end
                rendered = prompt.render_prompt(word: word.word, phonetic: word.phonetic.to_s, meaning: word.meaning.to_s)
                full_prompt = "#{AiPrompts::SYSTEM_RULE}\n\n#{rendered}"
-               GeminiService.call_api(full_prompt)
+               GeminiService.call_api(full_prompt, user_id: current_user.id)
              else
                { success: false, content: nil, error: "Hành động không hợp lệ." }
              end

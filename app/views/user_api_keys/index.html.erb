@@ -96,8 +96,13 @@
 document.addEventListener('DOMContentLoaded', function() {
   // Add new key
   const addKeyForm = document.getElementById('add-key-form');
+  const addKeyButton = addKeyForm.querySelector('button[type="submit"]');
+
   addKeyForm.addEventListener('submit', async function(e) {
     e.preventDefault();
+
+    // Prevent duplicate submissions
+    if (addKeyButton.disabled) return;
 
     const formData = new FormData(addKeyForm);
     const data = {
@@ -107,6 +112,11 @@ document.addEventListener('DOMContentLoaded', function() {
         active: true
       }
     };
+
+    // Disable button to prevent duplicate requests
+    addKeyButton.disabled = true;
+    const originalText = addKeyButton.innerHTML;
+    addKeyButton.innerHTML = '⏳ Đang thêm...';
 
     try {
       const response = await fetch('/user_api_keys', {
@@ -125,17 +135,31 @@ document.addEventListener('DOMContentLoaded', function() {
         window.location.reload();
       } else {
         alert('❌ Lỗi: ' + result.errors.join(', '));
+        // Re-enable button on error
+        addKeyButton.disabled = false;
+        addKeyButton.innerHTML = originalText;
       }
     } catch (error) {
       alert('❌ Lỗi kết nối: ' + error.message);
+      // Re-enable button on error
+      addKeyButton.disabled = false;
+      addKeyButton.innerHTML = originalText;
     }
   });
 
   // Toggle key active status
   document.querySelectorAll('.toggle-key-btn').forEach(btn => {
     btn.addEventListener('click', async function() {
+      // Prevent duplicate clicks
+      if (this.disabled) return;
+
       const keyId = this.dataset.keyId;
       const isActive = this.dataset.active === 'true';
+
+      // Disable button to prevent duplicate requests
+      this.disabled = true;
+      const originalText = this.innerHTML;
+      this.innerHTML = '⏳ Đang xử lý...';
 
       try {
         const response = await fetch(`/user_api_keys/${keyId}`, {
@@ -158,9 +182,15 @@ document.addEventListener('DOMContentLoaded', function() {
           window.location.reload();
         } else {
           alert('❌ Lỗi: ' + result.errors.join(', '));
+          // Re-enable button on error
+          this.disabled = false;
+          this.innerHTML = originalText;
         }
       } catch (error) {
         alert('❌ Lỗi kết nối: ' + error.message);
+        // Re-enable button on error
+        this.disabled = false;
+        this.innerHTML = originalText;
       }
     });
   });
@@ -168,11 +198,19 @@ document.addEventListener('DOMContentLoaded', function() {
   // Delete key
   document.querySelectorAll('.delete-key-btn').forEach(btn => {
     btn.addEventListener('click', async function() {
+      // Prevent duplicate clicks
+      if (this.disabled) return;
+
       const keyId = this.dataset.keyId;
 
       if (!confirm('Bạn có chắc chắn muốn xóa API key này?')) {
         return;
       }
+
+      // Disable button to prevent duplicate requests
+      this.disabled = true;
+      const originalText = this.innerHTML;
+      this.innerHTML = '⏳ Đang xóa...';
 
       try {
         const response = await fetch(`/user_api_keys/${keyId}`, {
@@ -190,9 +228,15 @@ document.addEventListener('DOMContentLoaded', function() {
           window.location.reload();
         } else {
           alert('❌ Lỗi: ' + result.errors.join(', '));
+          // Re-enable button on error
+          this.disabled = false;
+          this.innerHTML = originalText;
         }
       } catch (error) {
         alert('❌ Lỗi kết nối: ' + error.message);
+        // Re-enable button on error
+        this.disabled = false;
+        this.innerHTML = originalText;
       }
     });
   });
