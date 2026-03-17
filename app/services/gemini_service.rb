@@ -34,9 +34,7 @@ class GeminiService
     end
 
     def rotate_key!
-      keys = api_keys
-      return if keys.empty?
-      @current_key_index = (current_key_index + 1) % keys.length
+      @current_key_index = (@current_key_index || 0) + 1
     end
 
     # Gọi API Gemini với failover - thử tất cả keys trước khi báo lỗi
