@@ -16,7 +16,7 @@ class AiController < ApplicationController
       messages = [{ role: "user", content: params[:message] }]
     end
 
-    result = GeminiService.chat(messages, context_word)
+    result = GeminiService.chat(messages, context_word, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 
@@ -31,7 +31,7 @@ class AiController < ApplicationController
       return
     end
 
-    result = GeminiService.explain_word(word, phonetic, meaning)
+    result = GeminiService.explain_word(word, phonetic, meaning, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 
@@ -46,7 +46,7 @@ class AiController < ApplicationController
       return
     end
 
-    result = GeminiService.get_examples(word, phonetic, meaning)
+    result = GeminiService.get_examples(word, phonetic, meaning, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 
@@ -61,7 +61,7 @@ class AiController < ApplicationController
       return
     end
 
-    result = GeminiService.get_template_note(word, phonetic, meaning)
+    result = GeminiService.get_template_note(word, phonetic, meaning, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 
@@ -76,7 +76,7 @@ class AiController < ApplicationController
       return
     end
 
-    result = GeminiService.generate_translation_sentence(word, phonetic, meaning)
+    result = GeminiService.generate_translation_sentence(word, phonetic, meaning, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 
@@ -92,7 +92,7 @@ class AiController < ApplicationController
       return
     end
 
-    result = GeminiService.evaluate_translation(word, vietnamese_sentence, user_translation, meaning)
+    result = GeminiService.evaluate_translation(word, vietnamese_sentence, user_translation, meaning, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 
@@ -111,7 +111,7 @@ class AiController < ApplicationController
     rendered = prompt.render_prompt(word: word, phonetic: phonetic, meaning: meaning)
     full_prompt = "#{AiPrompts::SYSTEM_RULE}\n\n#{rendered}"
 
-    result = GeminiService.call_api(full_prompt)
+    result = GeminiService.call_api(full_prompt, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end
 end

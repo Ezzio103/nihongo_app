@@ -1,0 +1,200 @@
+<% content_for(:title, "Quản lý API Keys - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-10 col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="fw-bold mb-0">Quản lý API Keys</h2>
+      <%= link_to "← Quay lại Cài đặt", edit_settings_path, class: "btn btn-outline-secondary" %>
+    </div>
+
+    <div class="alert alert-info">
+      <h6 class="fw-bold mb-2">ℹ️ Thông tin về API Keys</h6>
+      <ul class="mb-0 small">
+        <li>Hệ thống đang sử dụng các API keys cố định. Khi các key này hết giới hạn, hệ thống sẽ tự động sử dụng các key bạn thêm vào.</li>
+        <li>Bạn có thể thêm nhiều API key Gemini cá nhân để đảm bảo luôn có thể sử dụng AI.</li>
+        <li>Mỗi key cần có tên riêng để dễ quản lý.</li>
+        <li>Lấy API key miễn phí tại: <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a></li>
+      </ul>
+    </div>
+
+    <!-- Add New Key Form -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-4">
+        <h5 class="mb-3">➕ Thêm API Key mới</h5>
+        <form id="add-key-form">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="key-name" class="form-label">Tên key <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="key-name" name="name" placeholder="VD: Key cá nhân 1" required maxlength="50">
+            </div>
+            <div class="col-md-6">
+              <label for="key-value" class="form-label">API Key <span class="text-danger">*</span></label>
+              <input type="password" class="form-control" id="key-value" name="api_key" placeholder="Nhập API key của bạn" required>
+              <div class="form-text">Key của bạn sẽ được mã hóa và bảo mật</div>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <button type="submit" class="btn btn-primary w-100">Thêm</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- API Keys List -->
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <h5 class="mb-3">🔑 Danh sách API Keys của bạn</h5>
+        <div id="keys-list">
+          <% if @user_api_keys.empty? %>
+            <p class="text-muted text-center py-4">Chưa có API key nào. Thêm key đầu tiên ở form bên trên.</p>
+          <% else %>
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead>
+                  <tr>
+                    <th>Tên</th>
+                    <th>API Key</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-end">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody id="keys-table-body">
+                  <% @user_api_keys.each do |key| %>
+                    <tr data-key-id="<%= key.id %>">
+                      <td class="fw-semibold"><%= key.name %></td>
+                      <td><code><%= key.api_key[0..3] %>...<%=key.api_key[-4..] %></code></td>
+                      <td>
+                        <% if key.active %>
+                          <span class="badge bg-success">Đang dùng</span>
+                        <% else %>
+                          <span class="badge bg-secondary">Tạm dừng</span>
+                        <% end %>
+                      </td>
+                      <td><%= key.created_at.strftime("%d/%m/%Y %H:%M") %></td>
+                      <td class="text-end">
+                        <button class="btn btn-sm btn-outline-warning toggle-key-btn" data-key-id="<%= key.id %>" data-active="<%= key.active %>">
+                          <%= key.active ? "⏸ Tạm dừng" : "▶ Kích hoạt" %>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger delete-key-btn" data-key-id="<%= key.id %>">
+                          🗑 Xóa
+                        </button>
+                      </td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Add new key
+  const addKeyForm = document.getElementById('add-key-form');
+  addKeyForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(addKeyForm);
+    const data = {
+      user_api_key: {
+        name: formData.get('name'),
+        api_key: formData.get('api_key'),
+        active: true
+      }
+    };
+
+    try {
+      const response = await fetch('/user_api_keys', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+        },
+        body: JSON.stringify(data)
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        alert('✅ ' + result.message);
+        window.location.reload();
+      } else {
+        alert('❌ Lỗi: ' + result.errors.join(', '));
+      }
+    } catch (error) {
+      alert('❌ Lỗi kết nối: ' + error.message);
+    }
+  });
+
+  // Toggle key active status
+  document.querySelectorAll('.toggle-key-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      const keyId = this.dataset.keyId;
+      const isActive = this.dataset.active === 'true';
+
+      try {
+        const response = await fetch(`/user_api_keys/${keyId}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+          },
+          body: JSON.stringify({
+            user_api_key: {
+              active: !isActive
+            }
+          })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          alert('✅ ' + result.message);
+          window.location.reload();
+        } else {
+          alert('❌ Lỗi: ' + result.errors.join(', '));
+        }
+      } catch (error) {
+        alert('❌ Lỗi kết nối: ' + error.message);
+      }
+    });
+  });
+
+  // Delete key
+  document.querySelectorAll('.delete-key-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+      const keyId = this.dataset.keyId;
+
+      if (!confirm('Bạn có chắc chắn muốn xóa API key này?')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/user_api_keys/${keyId}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+          }
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          alert('✅ ' + result.message);
+          window.location.reload();
+        } else {
+          alert('❌ Lỗi: ' + result.errors.join(', '));
+        }
+      } catch (error) {
+        alert('❌ Lỗi kết nối: ' + error.message);
+      }
+    });
+  });
+});
+</script>
