@@ -15,6 +15,6 @@ class User < ApplicationRecord
   enum :quiz_mode, { word_to_meaning: 0, meaning_to_word: 1, random_mode: 2 }
 
   # Timer settings validations
-  validates :time_per_question, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 300 }, allow_nil: true
+  validates :time_per_question, numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 300 }, allow_nil: true
   validates :auto_next_delay, numericality: { only_integer: true, greater_than: 0, less_than_or_equal_to: 60 }, allow_nil: true
 end

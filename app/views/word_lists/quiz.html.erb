@@ -381,6 +381,37 @@
           }
         }
 
+        // Keyboard shortcuts for quiz answers
+        function handleKeyPress(event) {
+          // Only handle keys 1-4
+          if (!['1', '2', '3', '4'].includes(event.key)) {
+            return;
+          }
+
+          // Don't handle if already answered
+          if (questionAnswered) {
+            return;
+          }
+
+          // Get all quiz option buttons
+          const buttons = document.querySelectorAll('.quiz-option');
+          const index = parseInt(event.key) - 1;
+
+          // Check if button exists for this index
+          if (index >= 0 && index < buttons.length && buttons[index]) {
+            const button = buttons[index];
+            const optionId = parseInt(button.dataset.optionId);
+
+            // Trigger the click on the button
+            if (!button.disabled) {
+              button.click();
+            }
+          }
+        }
+
+        // Add keyboard event listener
+        document.addEventListener('keydown', handleKeyPress);
+
         // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
         // Wait for application.js module to load
         if (window._nihongoReady) {
