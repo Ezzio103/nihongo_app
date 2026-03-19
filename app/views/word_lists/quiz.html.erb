@@ -26,6 +26,17 @@
           <span class="badge bg-success fs-6" id="quizScore">Đúng: 0 / 0</span>
         </div>
 
+        <!-- Timer Display (visible only when timer is enabled) -->
+        <% if current_user.quiz_timer_enabled %>
+        <div class="text-center mb-3" id="timerDisplay">
+          <div class="d-inline-block">
+            <span class="badge fs-4 px-4 py-2" id="timerBadge" style="background-color: #0d6efd;">
+              <i class="bi bi-clock"></i> <span id="timerText">--</span>s
+            </span>
+          </div>
+        </div>
+        <% end %>
+
         <!-- Progress Bar -->
         <div class="progress mb-4" style="height: 8px;">
           <div class="progress-bar bg-success" role="progressbar" style="width: 0%;" id="quizProgressBar"></div>
@@ -100,12 +111,146 @@
         let quizWordListId = <%= @word_list.id %>;
         let currentQuizWord = null;
 
+        // Timer settings
+        let timerEnabled = <%= current_user.quiz_timer_enabled ? 'true' : 'false' %>;
+        let timePerQuestion = <%= current_user.time_per_question || 30 %>;
+        let autoNextDelay = <%= current_user.auto_next_delay || 5 %>;
+        let timerInterval = null;
+        let timeRemaining = 0;
+        let autoNextTimeout = null;
+        let questionAnswered = false;
+
         function shuffleArray(arr) {
           for (let i = arr.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [arr[i], arr[j]] = [arr[j], arr[i]];
           }
           return arr;
+        }
+
+        function escapeHtml(text) {
+          const div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+        }
+
+        function startTimer() {
+          if (!timerEnabled) return;
+
+          questionAnswered = false;
+          timeRemaining = timePerQuestion;
+          updateTimerDisplay();
+
+          clearInterval(timerInterval);
+          timerInterval = setInterval(() => {
+            timeRemaining--;
+            updateTimerDisplay();
+
+            if (timeRemaining <= 0) {
+              clearInterval(timerInterval);
+              handleTimeout();
+            }
+          }, 1000);
+        }
+
+        function stopTimer() {
+          clearInterval(timerInterval);
+          clearTimeout(autoNextTimeout);
+        }
+
+        function updateTimerDisplay() {
+          if (!timerEnabled) return;
+
+          const timerText = document.getElementById('timerText');
+          const timerBadge = document.getElementById('timerBadge');
+
+          if (timerText) {
+            timerText.textContent = timeRemaining;
+          }
+
+          // Change color based on time remaining
+          if (timerBadge) {
+            if (timeRemaining <= 5) {
+              timerBadge.style.backgroundColor = '#dc3545'; // Red
+            } else if (timeRemaining <= 10) {
+              timerBadge.style.backgroundColor = '#ffc107'; // Yellow
+            } else {
+              timerBadge.style.backgroundColor = '#0d6efd'; // Blue
+            }
+          }
+        }
+
+        function handleTimeout() {
+          if (questionAnswered) return;
+
+          questionAnswered = true;
+          // Mark as wrong since no answer was selected
+          showQuizAnswer(null, true);
+        }
+
+        function showQuizAnswer(selectedId, isTimeout = false) {
+          stopTimer();
+          questionAnswered = true;
+
+          const buttons = document.querySelectorAll('.quiz-option');
+          buttons.forEach(btn => {
+            btn.disabled = true;
+            const id = parseInt(btn.dataset.optionId);
+            if (id === window.quizCorrectId) {
+              btn.classList.remove('btn-outline-primary');
+              btn.classList.add('btn-success');
+            } else if (id === selectedId && id !== window.quizCorrectId) {
+              btn.classList.remove('btn-outline-primary');
+              btn.classList.add('btn-danger');
+            }
+          });
+
+          const resultDiv = document.getElementById('quizResult');
+          const correctButton = Array.from(buttons).find((btn) => parseInt(btn.dataset.optionId) === window.quizCorrectId);
+          const correctText = correctButton ? escapeHtml(correctButton.textContent.trim()) : '';
+
+          if (resultDiv) {
+            if (selectedId === window.quizCorrectId) {
+              resultDiv.innerHTML = `<div class="alert alert-success">Chính xác!<br><small>Đáp án đúng: <strong>${correctText}</strong></small></div>`;
+            } else if (isTimeout) {
+              resultDiv.innerHTML = `<div class="alert alert-danger">Hết giờ!<br><small>Đáp án đúng: <strong>${correctText}</strong></small></div>`;
+            } else {
+              resultDiv.innerHTML = `<div class="alert alert-danger">Sai rồi!<br><small>Đáp án đúng: <strong>${correctText}</strong></small></div>`;
+            }
+            resultDiv.classList.remove('d-none');
+          }
+
+          // Auto-advance to next question if timer is enabled
+          if (timerEnabled) {
+            // Show countdown in next button
+            const nextBtn = document.getElementById('quizNextBtn');
+            if (nextBtn) {
+              let countdown = autoNextDelay;
+              nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+              nextBtn.classList.remove('d-none');
+
+              const countdownInterval = setInterval(() => {
+                countdown--;
+                if (countdown > 0) {
+                  nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+                } else {
+                  clearInterval(countdownInterval);
+                }
+              }, 1000);
+
+              autoNextTimeout = setTimeout(() => {
+                clearInterval(countdownInterval);
+                loadNextQuizQuestion();
+              }, autoNextDelay * 1000);
+            }
+          } else {
+            // Show normal next button
+            const nextBtn = document.getElementById('quizNextBtn');
+            if (nextBtn) {
+              nextBtn.textContent = 'Câu tiếp theo ➜';
+              nextBtn.classList.remove('d-none');
+            }
+          }
         }
 
         function initQuiz() {
@@ -174,6 +319,9 @@
           // Hide result and next
           document.getElementById('quizResult').classList.add('d-none');
           document.getElementById('quizNextBtn').classList.add('d-none');
+
+          // Start timer for this question
+          startTimer();
         }
 
         function loadNextQuizQuestion() {
@@ -181,18 +329,29 @@
           loadQuizQuestion();
         }
 
-        // Override checkQuizAnswer to track score
+        // Override checkQuizAnswer to track score and handle timer
         const originalCheckQuizAnswer = window.checkQuizAnswer;
         window.checkQuizAnswer = function(selectedId, btnElement) {
+          // Prevent multiple answers
+          if (questionAnswered) return;
+
+          questionAnswered = true;
           quizTotal++;
           if (selectedId === window.quizCorrectId) {
             quizCorrect++;
           }
           document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
-          originalCheckQuizAnswer(selectedId, btnElement);
+
+          // Use our custom showQuizAnswer function instead of the original
+          if (timerEnabled) {
+            showQuizAnswer(selectedId, false);
+          } else {
+            originalCheckQuizAnswer(selectedId, btnElement);
+          }
         };
 
         function showQuizComplete() {
+          stopTimer();
           document.getElementById('quizComplete').classList.remove('d-none');
           document.getElementById('quizFinalScore').textContent = `${quizCorrect} / ${quizTotal}`;
           const percent = quizTotal > 0 ? Math.round((quizCorrect / quizTotal) * 100) : 0;
@@ -202,6 +361,7 @@
         }
 
         function restartQuiz() {
+          stopTimer();
           initQuiz();
         }
 
