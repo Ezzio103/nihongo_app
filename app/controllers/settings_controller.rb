@@ -27,6 +27,6 @@ class SettingsController < ApplicationController
   private
 
   def settings_params
-    params.require(:user).permit(:quiz_mode)
+    params.require(:user).permit(:quiz_mode, :quiz_timer_enabled, :time_per_question, :auto_next_delay)
   end
 end

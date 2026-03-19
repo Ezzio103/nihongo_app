@@ -43,6 +43,41 @@
 
           <hr>
 
+          <!-- Timer Settings -->
+          <div class="mb-4">
+            <h5 class="mb-3">Cài đặt hẹn giờ trắc nghiệm</h5>
+            <p class="text-muted small">Giới hạn thời gian cho mỗi câu hỏi và tự động chuyển câu tiếp theo.</p>
+
+            <div class="form-check form-switch mb-3">
+              <%= f.check_box :quiz_timer_enabled, class: "form-check-input", id: "quiz_timer_enabled" %>
+              <label class="form-check-label" for="quiz_timer_enabled">
+                <strong>Bật chế độ hẹn giờ</strong>
+                <br>
+                <small class="text-muted">Giới hạn thời gian cho mỗi câu hỏi. Nếu tắt, sẽ không giới hạn thời gian.</small>
+              </label>
+            </div>
+
+            <div id="timerSettings" class="ms-4">
+              <div class="mb-3">
+                <label for="time_per_question" class="form-label">
+                  <strong>Thời gian mỗi câu (giây)</strong>
+                </label>
+                <%= f.number_field :time_per_question, class: "form-control", id: "time_per_question", min: 5, max: 300, step: 5 %>
+                <small class="text-muted">Khoảng 5-300 giây. Mặc định: 30 giây.</small>
+              </div>
+
+              <div class="mb-3">
+                <label for="auto_next_delay" class="form-label">
+                  <strong>Tự động chuyển câu sau (giây)</strong>
+                </label>
+                <%= f.number_field :auto_next_delay, class: "form-control", id: "auto_next_delay", min: 1, max: 60, step: 1 %>
+                <small class="text-muted">Khoảng 1-60 giây. Mặc định: 5 giây. Thời gian chờ sau khi hiện đáp án đúng trước khi tự động chuyển sang câu tiếp.</small>
+              </div>
+            </div>
+          </div>
+
+          <hr>
+
           <!-- Custom Prompts -->
           <div class="mb-4">
             <h5 class="mb-3">Hành động nhanh AI</h5>
@@ -88,3 +123,22 @@
     </div>
   </div>
 </div>
+
+<script>
+  // Toggle timer settings visibility
+  function toggleTimerSettings() {
+    const enabled = document.getElementById('quiz_timer_enabled').checked;
+    const settings = document.getElementById('timerSettings');
+    if (enabled) {
+      settings.classList.remove('d-none');
+    } else {
+      settings.classList.add('d-none');
+    }
+  }
+
+  // Initialize on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    toggleTimerSettings();
+    document.getElementById('quiz_timer_enabled').addEventListener('change', toggleTimerSettings);
+  });
+</script>

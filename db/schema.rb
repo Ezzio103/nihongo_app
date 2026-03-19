@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_02_14_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_03_19_085200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -25,6 +25,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_14_100000) do
     t.index ["user_id"], name: "index_custom_prompts_on_user_id"
   end
 
+  create_table "user_api_keys", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", null: false
+    t.string "api_key", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "name"], name: "index_user_api_keys_on_user_id_and_name", unique: true
+    t.index ["user_id"], name: "index_user_api_keys_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", null: false
     t.string "password_digest", null: false
@@ -33,6 +44,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_14_100000) do
     t.integer "quiz_mode", default: 0
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "quiz_timer_enabled", default: false
+    t.integer "time_per_question", default: 30
+    t.integer "auto_next_delay", default: 5
     t.index ["email"], name: "index_users_on_email", unique: true
   end
 
@@ -63,6 +77,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_02_14_100000) do
   end
 
   add_foreign_key "custom_prompts", "users"
+  add_foreign_key "user_api_keys", "users"
   add_foreign_key "word_lists", "users"
   add_foreign_key "words", "word_lists"
 end
