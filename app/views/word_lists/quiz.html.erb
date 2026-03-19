@@ -118,6 +118,7 @@
         let timerInterval = null;
         let timeRemaining = 0;
         let autoNextTimeout = null;
+        let countdownInterval = null;
         let questionAnswered = false;
 
         function shuffleArray(arr) {
@@ -156,6 +157,7 @@
         function stopTimer() {
           clearInterval(timerInterval);
           clearTimeout(autoNextTimeout);
+          clearInterval(countdownInterval);
         }
 
         function updateTimerDisplay() {
@@ -189,7 +191,8 @@
         }
 
         function showQuizAnswer(selectedId, isTimeout = false) {
-          stopTimer();
+          // Immediately stop the question timer
+          clearInterval(timerInterval);
           questionAnswered = true;
 
           const buttons = document.querySelectorAll('.quiz-option');
@@ -222,6 +225,10 @@
 
           // Auto-advance to next question if timer is enabled
           if (timerEnabled) {
+            // Clear any existing auto-next timeout and countdown
+            clearTimeout(autoNextTimeout);
+            clearInterval(countdownInterval);
+
             // Show countdown in next button
             const nextBtn = document.getElementById('quizNextBtn');
             if (nextBtn) {
@@ -229,7 +236,7 @@
               nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
               nextBtn.classList.remove('d-none');
 
-              const countdownInterval = setInterval(() => {
+              countdownInterval = setInterval(() => {
                 countdown--;
                 if (countdown > 0) {
                   nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
@@ -269,6 +276,9 @@
             showQuizComplete();
             return;
           }
+
+          // Clear any existing timers/timeouts to prevent stale events
+          stopTimer();
 
           currentQuizWord = quizWords[quizIndex];
           const allWords = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning]) %>;
