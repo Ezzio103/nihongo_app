@@ -41,7 +41,7 @@
             </div>
             <div class="card-footer bg-white border-0 pb-3">
               <div class="d-flex gap-2">
-                <%= link_to "Xem", word_list_path(list), class: "btn btn-outline-primary btn-sm flex-grow-1" %>
+                <%= link_to "Xem", word_list_path(list), class: "btn btn-outline-primary btn-sm flex-grow-1", data: { turbo_frame: "_top" } %>
                 <%= button_to "Xóa", word_list_path(list), method: :delete,
                     class: "btn btn-outline-danger btn-sm",
                     form: { data: { turbo_confirm: "Bạn có chắc muốn xóa danh sách '#{list.name}'? Tất cả từ trong danh sách sẽ bị xóa." } } %>

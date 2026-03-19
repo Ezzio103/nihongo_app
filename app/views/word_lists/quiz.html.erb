@@ -33,6 +33,9 @@
             <span class="badge fs-4 px-4 py-2" id="timerBadge" style="background-color: #0d6efd;">
               <i class="bi bi-clock"></i> <span id="timerText">--</span>s
             </span>
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="pausePlayBtn" onclick="togglePause()" title="Pause/Play">
+              <i class="bi bi-pause-fill" id="pausePlayIcon"></i>
+            </button>
           </div>
         </div>
         <% end %>
@@ -120,6 +123,7 @@
         let autoNextTimeout = null;
         let countdownInterval = null;
         let questionAnswered = false;
+        let isPaused = false;
 
         function shuffleArray(arr) {
           for (let i = arr.length - 1; i > 0; i--) {
@@ -139,17 +143,21 @@
           if (!timerEnabled) return;
 
           questionAnswered = false;
+          isPaused = false;
+          updatePausePlayButton();
           timeRemaining = timePerQuestion;
           updateTimerDisplay();
 
           clearInterval(timerInterval);
           timerInterval = setInterval(() => {
-            timeRemaining--;
-            updateTimerDisplay();
+            if (!isPaused) {
+              timeRemaining--;
+              updateTimerDisplay();
 
-            if (timeRemaining <= 0) {
-              clearInterval(timerInterval);
-              handleTimeout();
+              if (timeRemaining <= 0) {
+                clearInterval(timerInterval);
+                handleTimeout();
+              }
             }
           }, 1000);
         }
@@ -158,6 +166,26 @@
           clearInterval(timerInterval);
           clearTimeout(autoNextTimeout);
           clearInterval(countdownInterval);
+        }
+
+        function togglePause() {
+          if (!timerEnabled) return;
+
+          isPaused = !isPaused;
+          updatePausePlayButton();
+        }
+
+        function updatePausePlayButton() {
+          if (!timerEnabled) return;
+
+          const icon = document.getElementById('pausePlayIcon');
+          if (icon) {
+            if (isPaused) {
+              icon.className = 'bi bi-play-fill';
+            } else {
+              icon.className = 'bi bi-pause-fill';
+            }
+          }
         }
 
         function updateTimerDisplay() {
@@ -237,18 +265,16 @@
               nextBtn.classList.remove('d-none');
 
               countdownInterval = setInterval(() => {
-                countdown--;
-                if (countdown > 0) {
-                  nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
-                } else {
-                  clearInterval(countdownInterval);
+                if (!isPaused) {
+                  countdown--;
+                  if (countdown > 0) {
+                    nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+                  } else {
+                    clearInterval(countdownInterval);
+                    loadNextQuizQuestion();
+                  }
                 }
               }, 1000);
-
-              autoNextTimeout = setTimeout(() => {
-                clearInterval(countdownInterval);
-                loadNextQuizQuestion();
-              }, autoNextDelay * 1000);
             }
           } else {
             // Show normal next button
@@ -380,6 +406,47 @@
             openAiChat(currentQuizWord.word, currentQuizWord.phonetic, currentQuizWord.meaning, currentQuizWord.id, quizWordListId);
           }
         }
+
+        // Keyboard shortcuts for quiz answers
+        function handleKeyPress(event) {
+          // Handle Enter key for next question button
+          if (event.key === 'Enter') {
+            const nextBtn = document.getElementById('quizNextBtn');
+            // Only proceed if button is visible (not hidden with d-none)
+            if (nextBtn && !nextBtn.classList.contains('d-none')) {
+              nextBtn.click();
+              return;
+            }
+          }
+
+          // Only handle keys 1-4 for answer selection
+          if (!['1', '2', '3', '4'].includes(event.key)) {
+            return;
+          }
+
+          // Don't handle if already answered
+          if (questionAnswered) {
+            return;
+          }
+
+          // Get all quiz option buttons
+          const buttons = document.querySelectorAll('.quiz-option');
+          const index = parseInt(event.key) - 1;
+
+          // Check if button exists for this index
+          if (index >= 0 && index < buttons.length && buttons[index]) {
+            const button = buttons[index];
+            const optionId = parseInt(button.dataset.optionId);
+
+            // Trigger the click on the button
+            if (!button.disabled) {
+              button.click();
+            }
+          }
+        }
+
+        // Add keyboard event listener
+        document.addEventListener('keydown', handleKeyPress);
 
         // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
         // Wait for application.js module to load
