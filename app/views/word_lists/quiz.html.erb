@@ -383,7 +383,17 @@
 
         // Keyboard shortcuts for quiz answers
         function handleKeyPress(event) {
-          // Only handle keys 1-4
+          // Handle Enter key for next question button
+          if (event.key === 'Enter') {
+            const nextBtn = document.getElementById('quizNextBtn');
+            // Only proceed if button is visible (not hidden with d-none)
+            if (nextBtn && !nextBtn.classList.contains('d-none')) {
+              nextBtn.click();
+              return;
+            }
+          }
+
+          // Only handle keys 1-4 for answer selection
           if (!['1', '2', '3', '4'].includes(event.key)) {
             return;
           }
