@@ -5,6 +5,8 @@ class User < ApplicationRecord
   has_many :words, through: :word_lists
   has_many :custom_prompts, dependent: :destroy
   has_many :user_api_keys, dependent: :destroy
+  has_many :quiz_customizations, dependent: :destroy
+  belongs_to :active_quiz_customization, class_name: 'QuizCustomization', optional: true
 
   validates :email, presence: true, uniqueness: true,
             format: { with: URI::MailTo::EMAIL_REGEXP }

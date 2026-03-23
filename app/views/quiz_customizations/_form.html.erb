@@ -1,0 +1,186 @@
+<% content_for(:title, "#{@quiz_customization.new_record? ? 'Tạo' : 'Sửa'} cấu hình trắc nghiệm - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-10 col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="fw-bold mb-0"><%= @quiz_customization.new_record? ? 'Tạo' : 'Sửa' %> cấu hình trắc nghiệm</h2>
+      <%= link_to "← Quay lại", quiz_customizations_path, class: "btn btn-outline-secondary btn-sm" %>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <%= form_with model: @quiz_customization, data: { turbo: false } do |f| %>
+          <!-- Name -->
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Tên cấu hình</label>
+            <%= f.text_field :name, class: "form-control", placeholder: "VD: Trắc nghiệm theo tiếng Việt" %>
+          </div>
+
+          <hr>
+
+          <!-- Question Format -->
+          <div class="mb-4">
+            <h5 class="mb-3">📝 Định dạng câu hỏi</h5>
+            <p class="text-muted small">Trích xuất nội dung từ phần ghi chú của từ để hiển thị làm câu hỏi.</p>
+
+            <div id="questionRules">
+              <!-- Rules will be dynamically added here -->
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRule('question')">
+              ➕ Thêm quy tắc
+            </button>
+          </div>
+
+          <hr>
+
+          <!-- Answer Format -->
+          <div class="mb-4">
+            <h5 class="mb-3">✅ Định dạng đáp án</h5>
+            <p class="text-muted small">Trích xuất nội dung từ phần ghi chú của <strong>các từ khác</strong> để hiển thị làm đáp án.</p>
+
+            <div id="answerRules">
+              <!-- Rules will be dynamically added here -->
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRule('answer')">
+              ➕ Thêm quy tắc
+            </button>
+          </div>
+
+          <hr>
+
+          <!-- Explanation Format -->
+          <div class="mb-4">
+            <h5 class="mb-3">💡 Định dạng giải thích</h5>
+            <p class="text-muted small">Trích xuất nội dung từ phần ghi chú để hiển thị sau khi chọn đáp án.</p>
+
+            <div id="explanationRules">
+              <!-- Rules will be dynamically added here -->
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRule('explanation')">
+              ➕ Thêm quy tắc
+            </button>
+          </div>
+
+          <!-- Hidden fields to store JSON -->
+          <%= f.hidden_field :question_format, id: "question_format_field" %>
+          <%= f.hidden_field :answer_format, id: "answer_format_field" %>
+          <%= f.hidden_field :explanation_format, id: "explanation_format_field" %>
+
+          <hr>
+
+          <div class="d-grid">
+            <%= f.submit @quiz_customization.new_record? ? 'Tạo cấu hình' : 'Lưu thay đổi', class: "btn btn-primary btn-lg" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Store rules for each type
+  let questionRules = <%= raw @quiz_customization.question_format.presence || '[]' %>;
+  let answerRules = <%= raw @quiz_customization.answer_format.presence || '[]' %>;
+  let explanationRules = <%= raw @quiz_customization.explanation_format.presence || '[]' %>;
+
+  // Rule counter for unique IDs
+  let ruleCounter = 0;
+
+  function addRule(type, marker = '', index = 1) {
+    const container = document.getElementById(`${type}Rules`);
+    const ruleId = `${type}_rule_${ruleCounter++}`;
+
+    const ruleHtml = `
+      <div class="card mb-3" id="${ruleId}">
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label small">Ký tự đánh dấu</label>
+              <input type="text" class="form-control form-control-sm"
+                     placeholder="VD: 🇻🇳 hoặc Ví dụ:"
+                     value="${escapeHtml(marker)}"
+                     onchange="updateRule('${type}', '${ruleId}', 'marker', this.value)">
+              <small class="text-muted">Ký tự hoặc cụm từ để tìm trong ghi chú</small>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Thứ tự</label>
+              <input type="number" class="form-control form-control-sm"
+                     min="0" value="${index}"
+                     onchange="updateRule('${type}', '${ruleId}', 'index', this.value)">
+              <small class="text-muted">0 = tất cả</small>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-danger mt-2"
+                  onclick="removeRule('${type}', '${ruleId}')">
+            Xóa quy tắc này
+          </button>
+        </div>
+      </div>
+    `;
+
+    container.insertAdjacentHTML('beforeend', ruleHtml);
+
+    // Add to rules array
+    const rules = getRulesArray(type);
+    rules.push({ marker: marker, index: parseInt(index), ruleId: ruleId });
+    updateHiddenField(type);
+  }
+
+  function removeRule(type, ruleId) {
+    const element = document.getElementById(ruleId);
+    if (element) {
+      element.remove();
+    }
+
+    const rules = getRulesArray(type);
+    const index = rules.findIndex(r => r.ruleId === ruleId);
+    if (index > -1) {
+      rules.splice(index, 1);
+    }
+    updateHiddenField(type);
+  }
+
+  function updateRule(type, ruleId, field, value) {
+    const rules = getRulesArray(type);
+    const rule = rules.find(r => r.ruleId === ruleId);
+    if (rule) {
+      rule[field] = field === 'index' ? parseInt(value) : value;
+    }
+    updateHiddenField(type);
+  }
+
+  function getRulesArray(type) {
+    if (type === 'question') return questionRules;
+    if (type === 'answer') return answerRules;
+    if (type === 'explanation') return explanationRules;
+    return [];
+  }
+
+  function updateHiddenField(type) {
+    const rules = getRulesArray(type);
+    // Remove ruleId before saving (it's only for frontend tracking)
+    const cleanRules = rules.map(r => ({ marker: r.marker, index: r.index }));
+    document.getElementById(`${type}_format_field`).value = JSON.stringify(cleanRules);
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Initialize existing rules on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    questionRules.forEach(rule => addRule('question', rule.marker, rule.index));
+    answerRules.forEach(rule => addRule('answer', rule.marker, rule.index));
+    explanationRules.forEach(rule => addRule('explanation', rule.marker, rule.index));
+
+    // If no rules exist, add one empty rule for each
+    if (questionRules.length === 0) addRule('question');
+    if (answerRules.length === 0) addRule('answer');
+    if (explanationRules.length === 0) addRule('explanation');
+  });
+</script>
