@@ -5,9 +5,11 @@ class QuizCustomization < ApplicationRecord
   validates :name, presence: true, uniqueness: { scope: :user_id }
 
   # Format fields store JSON arrays of extraction rules
-  # Each rule is a hash with: { marker: "🇻🇳", index: 2 }
-  # marker: the text/character to search for
+  # Each rule is a hash with: { source_field: "note", marker: "🇻🇳", index: 2, include_marker: false }
+  # source_field: which field to extract from (word, phonetic, meaning, note)
+  # marker: the text/character to search for (empty = get all content)
   # index: which occurrence to use (1-based, 0 = all)
+  # include_marker: whether to include the marker characters in the result
 
   def question_rules
     parse_format(question_format)
@@ -33,33 +35,54 @@ class QuizCustomization < ApplicationRecord
     self.explanation_format = rules.to_json
   end
 
-  # Extract text from note based on rules
+  # Extract text from word based on rules
+  # word_data: hash with keys :word, :phonetic, :meaning, :note
   # Returns combined text from all matching rules
-  def extract_text(note, rules)
-    return "" if note.blank? || rules.blank?
+  def extract_text(word_data, rules)
+    return "" if rules.blank?
 
     results = []
     rules.each do |rule|
-      marker = rule['marker']
+      source_field = rule['source_field'] || 'note'
+      marker = rule['marker'].to_s
       index = rule['index'].to_i
+      include_marker = rule['include_marker'] == true
 
-      next if marker.blank?
+      # Get content from the specified field
+      content = word_data[source_field.to_sym].to_s
+      next if content.blank?
 
-      # Find all lines containing the marker
-      lines = note.split("\n").select { |line| line.include?(marker) }
+      if marker.blank?
+        # No marker: return all content from the field
+        results << content.strip
+      else
+        # Find all lines containing the marker
+        lines = content.split("\n").select { |line| line.include?(marker) }
 
-      if lines.any?
-        if index > 0 && index <= lines.length
-          # Get specific occurrence (1-based index)
-          results << lines[index - 1].strip
-        elsif index == 0
-          # Get all occurrences
-          results.concat(lines.map(&:strip))
+        if lines.any?
+          selected_lines = []
+          if index > 0 && index <= lines.length
+            # Get specific occurrence (1-based index)
+            selected_lines << lines[index - 1]
+          elsif index == 0
+            # Get all occurrences
+            selected_lines.concat(lines)
+          end
+
+          # Process lines to optionally remove marker
+          selected_lines.each do |line|
+            if include_marker
+              results << line.strip
+            else
+              # Remove the marker from the line
+              results << line.gsub(marker, '').strip
+            end
+          end
         end
       end
     end
 
-    results.join(" ").strip
+    results.join("\n").strip
   end
 
   private
