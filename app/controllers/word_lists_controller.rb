@@ -192,11 +192,13 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/quiz
   def quiz
-    # Need to select note field for custom quiz
-    select_fields = [:id, :word, :phonetic, :meaning]
-    select_fields << :note if current_user.use_custom_quiz && current_user.active_quiz_customization
+    # Always include all fields when custom quiz is enabled for flexible extraction
+    if current_user.use_custom_quiz && current_user.active_quiz_customization
+      @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note)
+    else
+      @words = @word_list.words.select(:id, :word, :phonetic, :meaning)
+    end
 
-    @words = @word_list.words.select(*select_fields)
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = apply_sort(@words)
     @words = @words.load

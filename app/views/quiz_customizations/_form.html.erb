@@ -21,7 +21,7 @@
           <!-- Question Format -->
           <div class="mb-4">
             <h5 class="mb-3">📝 Định dạng câu hỏi</h5>
-            <p class="text-muted small">Trích xuất nội dung từ phần ghi chú của từ để hiển thị làm câu hỏi.</p>
+            <p class="text-muted small">Trích xuất nội dung từ các trường của từ để hiển thị làm câu hỏi.</p>
 
             <div id="questionRules">
               <!-- Rules will be dynamically added here -->
@@ -37,7 +37,7 @@
           <!-- Answer Format -->
           <div class="mb-4">
             <h5 class="mb-3">✅ Định dạng đáp án</h5>
-            <p class="text-muted small">Trích xuất nội dung từ phần ghi chú của <strong>các từ khác</strong> để hiển thị làm đáp án.</p>
+            <p class="text-muted small">Trích xuất nội dung từ các trường của <strong>các từ khác</strong> để hiển thị làm đáp án.</p>
 
             <div id="answerRules">
               <!-- Rules will be dynamically added here -->
@@ -53,7 +53,7 @@
           <!-- Explanation Format -->
           <div class="mb-4">
             <h5 class="mb-3">💡 Định dạng giải thích</h5>
-            <p class="text-muted small">Trích xuất nội dung từ phần ghi chú để hiển thị sau khi chọn đáp án.</p>
+            <p class="text-muted small">Trích xuất nội dung từ các trường để hiển thị sau khi chọn đáp án.</p>
 
             <div id="explanationRules">
               <!-- Rules will be dynamically added here -->
@@ -89,7 +89,7 @@
   // Rule counter for unique IDs
   let ruleCounter = 0;
 
-  function addRule(type, marker = '', index = 1) {
+  function addRule(type, sourceField = 'note', marker = '', index = 1, includeMarker = false) {
     const container = document.getElementById(`${type}Rules`);
     const ruleId = `${type}_rule_${ruleCounter++}`;
 
@@ -97,20 +97,41 @@
       <div class="card mb-3" id="${ruleId}">
         <div class="card-body">
           <div class="row g-3">
-            <div class="col-md-8">
+            <div class="col-md-3">
+              <label class="form-label small">Trường dữ liệu</label>
+              <select class="form-select form-select-sm"
+                      onchange="updateRule('${type}', '${ruleId}', 'source_field', this.value)">
+                <option value="word" ${sourceField === 'word' ? 'selected' : ''}>Từ (word)</option>
+                <option value="phonetic" ${sourceField === 'phonetic' ? 'selected' : ''}>Phiên âm (phonetic)</option>
+                <option value="meaning" ${sourceField === 'meaning' ? 'selected' : ''}>Nghĩa (meaning)</option>
+                <option value="note" ${sourceField === 'note' ? 'selected' : ''}>Ghi chú (note)</option>
+              </select>
+            </div>
+            <div class="col-md-5">
               <label class="form-label small">Ký tự đánh dấu</label>
               <input type="text" class="form-control form-control-sm"
-                     placeholder="VD: 🇻🇳 hoặc Ví dụ:"
+                     placeholder="VD: 🇻🇳 hoặc Ví dụ: (để trống = lấy toàn bộ)"
                      value="${escapeHtml(marker)}"
                      onchange="updateRule('${type}', '${ruleId}', 'marker', this.value)">
-              <small class="text-muted">Ký tự hoặc cụm từ để tìm trong ghi chú</small>
+              <small class="text-muted">Ký tự hoặc cụm từ để tìm (để trống = lấy tất cả)</small>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-2">
               <label class="form-label small">Thứ tự</label>
               <input type="number" class="form-control form-control-sm"
                      min="0" value="${index}"
                      onchange="updateRule('${type}', '${ruleId}', 'index', this.value)">
               <small class="text-muted">0 = tất cả</small>
+            </div>
+            <div class="col-md-2">
+              <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox"
+                       id="include_marker_${ruleId}"
+                       ${includeMarker ? 'checked' : ''}
+                       onchange="updateRule('${type}', '${ruleId}', 'include_marker', this.checked)">
+                <label class="form-check-label small" for="include_marker_${ruleId}">
+                  Bao gồm ký tự
+                </label>
+              </div>
             </div>
           </div>
           <button type="button" class="btn btn-sm btn-outline-danger mt-2"
@@ -125,7 +146,7 @@
 
     // Add to rules array
     const rules = getRulesArray(type);
-    rules.push({ marker: marker, index: parseInt(index), ruleId: ruleId });
+    rules.push({ source_field: sourceField, marker: marker, index: parseInt(index), include_marker: includeMarker, ruleId: ruleId });
     updateHiddenField(type);
   }
 
@@ -162,7 +183,12 @@
   function updateHiddenField(type) {
     const rules = getRulesArray(type);
     // Remove ruleId before saving (it's only for frontend tracking)
-    const cleanRules = rules.map(r => ({ marker: r.marker, index: r.index }));
+    const cleanRules = rules.map(r => ({
+      source_field: r.source_field,
+      marker: r.marker,
+      index: r.index,
+      include_marker: r.include_marker
+    }));
     document.getElementById(`${type}_format_field`).value = JSON.stringify(cleanRules);
   }
 
@@ -174,9 +200,9 @@
 
   // Initialize existing rules on page load
   document.addEventListener('DOMContentLoaded', function() {
-    questionRules.forEach(rule => addRule('question', rule.marker, rule.index));
-    answerRules.forEach(rule => addRule('answer', rule.marker, rule.index));
-    explanationRules.forEach(rule => addRule('explanation', rule.marker, rule.index));
+    questionRules.forEach(rule => addRule('question', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker));
+    answerRules.forEach(rule => addRule('answer', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker));
+    explanationRules.forEach(rule => addRule('explanation', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker));
 
     // If no rules exist, add one empty rule for each
     if (questionRules.length === 0) addRule('question');
