@@ -9,7 +9,7 @@
 
     <p class="text-muted mb-4">
       Tùy chỉnh cách hiển thị câu hỏi, đáp án và giải thích trong bài trắc nghiệm.
-      Bạn có thể trích xuất các dòng chứa ký tự hoặc cụm từ cụ thể từ phần ghi chú của từ vựng.
+      Bạn có thể trích xuất nội dung từ bất kỳ trường nào (từ, phiên âm, nghĩa, ghi chú) của từ vựng.
     </p>
 
     <!-- Active Customization Status -->
@@ -86,10 +86,13 @@
       <div class="card-body">
         <h6>Cách hoạt động:</h6>
         <ul class="mb-3">
-          <li>Mỗi quy tắc trích xuất gồm 2 phần: <strong>Ký tự đánh dấu</strong> và <strong>Thứ tự</strong></li>
-          <li><strong>Ký tự đánh dấu:</strong> Ký tự hoặc cụm từ để tìm trong phần ghi chú (VD: 🇻🇳, ⭐, "Ví dụ:")</li>
+          <li>Mỗi quy tắc trích xuất gồm 4 phần: <strong>Trường dữ liệu</strong>, <strong>Ký tự đánh dấu</strong>, <strong>Thứ tự</strong>, và <strong>Bao gồm ký tự</strong></li>
+          <li><strong>Trường dữ liệu:</strong> Chọn trường để trích xuất (từ, phiên âm, nghĩa, hoặc ghi chú)</li>
+          <li><strong>Ký tự đánh dấu:</strong> Ký tự hoặc cụm từ để tìm (VD: 🇻🇳, ⭐, "Ví dụ:"). Để trống để lấy toàn bộ nội dung</li>
           <li><strong>Thứ tự:</strong> Dòng thứ mấy chứa ký tự đó (1, 2, 3...). Để 0 để lấy tất cả</li>
+          <li><strong>Bao gồm ký tự:</strong> Chọn có giữ lại ký tự đánh dấu trong kết quả hay không</li>
           <li>Có thể thêm nhiều quy tắc cho mỗi phần (câu hỏi, đáp án, giải thích)</li>
+          <li>Kết quả từ nhiều quy tắc sẽ được xuống dòng riêng biệt</li>
         </ul>
 
         <h6>Ví dụ:</h6>
@@ -100,12 +103,13 @@
 ⭐ Động từ nhóm 2
 Ví dụ: ご飯を食べる</pre>
         <p class="mb-2">Quy tắc trích xuất:</p>
-        <ul class="mb-0">
-          <li>Ký tự: "🇻🇳", Thứ tự: 1 → Kết quả: "Ăn"</li>
-          <li>Ký tự: "🇻🇳", Thứ tự: 2 → Kết quả: "Thức ăn"</li>
-          <li>Ký tự: "⭐", Thứ tự: 1 → Kết quả: "Động từ nhóm 2"</li>
-          <li>Ký tự: "Ví dụ:", Thứ tự: 1 → Kết quả: "Ví dụ: ご飯を食べる"</li>
+        <ul class="mb-3">
+          <li>Trường: "Ghi chú", Ký tự: "🇻🇳", Thứ tự: 1, Bao gồm: không → Kết quả: "Ăn"</li>
+          <li>Trường: "Ghi chú", Ký tự: "🇻🇳", Thứ tự: 2, Bao gồm: không → Kết quả: "Thức ăn"</li>
+          <li>Trường: "Ghi chú", Ký tự: "⭐", Thứ tự: 1, Bao gồm: có → Kết quả: "⭐ Động từ nhóm 2"</li>
+          <li>Trường: "Từ", Ký tự: (trống), Thứ tự: 0, Bao gồm: không → Kết quả: "食べる"</li>
         </ul>
+        <p class="mb-0"><small class="text-muted">💡 Mẹo: Sử dụng emoji hoặc ký tự đặc biệt làm ký tự đánh dấu để dễ tìm kiếm và phân biệt!</small></p>
       </div>
     </div>
   </div>
