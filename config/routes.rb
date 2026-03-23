@@ -53,6 +53,16 @@ Rails.application.routes.draw do
   # User API keys management
   resources :user_api_keys, only: [:index, :create, :update, :destroy]
 
+  # Quiz customizations management
+  resources :quiz_customizations do
+    member do
+      post :activate
+    end
+    collection do
+      post :deactivate
+    end
+  end
+
   # Gemini sandbox độc lập để test API riêng
   get "gemini_sandbox", to: "gemini_sandbox#index", as: :gemini_sandbox
   post "gemini_sandbox/run", to: "gemini_sandbox#run", as: :gemini_sandbox_run

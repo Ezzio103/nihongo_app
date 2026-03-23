@@ -192,7 +192,11 @@ class WordListsController < ApplicationController
 
   # GET /word_lists/:id/quiz
   def quiz
-    @words = @word_list.words.select(:id, :word, :phonetic, :meaning)
+    # Need to select note field for custom quiz
+    select_fields = [:id, :word, :phonetic, :meaning]
+    select_fields << :note if current_user.use_custom_quiz && current_user.active_quiz_customization
+
+    @words = @word_list.words.select(*select_fields)
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = apply_sort(@words)
     @words = @words.load
@@ -211,6 +215,10 @@ class WordListsController < ApplicationController
 
     # Generate 4 options: 1 correct + 3 wrong
     @options = generate_quiz_options(@question_word, @word_list)
+
+    # Check if custom quiz is enabled
+    @custom_quiz_enabled = current_user.use_custom_quiz && current_user.active_quiz_customization.present?
+    @quiz_customization = current_user.active_quiz_customization if @custom_quiz_enabled
 
     respond_to do |format|
       format.html

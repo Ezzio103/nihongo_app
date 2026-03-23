@@ -1,0 +1,112 @@
+<% content_for(:title, "Tùy chỉnh trắc nghiệm - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-10 col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="fw-bold mb-0">Tùy chỉnh trắc nghiệm</h2>
+      <%= link_to "← Cài đặt", edit_settings_path, class: "btn btn-outline-secondary btn-sm" %>
+    </div>
+
+    <p class="text-muted mb-4">
+      Tùy chỉnh cách hiển thị câu hỏi, đáp án và giải thích trong bài trắc nghiệm.
+      Bạn có thể trích xuất các dòng chứa ký tự hoặc cụm từ cụ thể từ phần ghi chú của từ vựng.
+    </p>
+
+    <!-- Active Customization Status -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <% if current_user.use_custom_quiz && current_user.active_quiz_customization %>
+          <div class="alert alert-success mb-0">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <strong>✅ Đang sử dụng:</strong> <%= current_user.active_quiz_customization.name %>
+              </div>
+              <%= button_to "Tắt tùy chỉnh", deactivate_quiz_customizations_path, method: :post,
+                  class: "btn btn-sm btn-outline-danger" %>
+            </div>
+          </div>
+        <% else %>
+          <div class="alert alert-secondary mb-0">
+            <strong>ℹ️ Chế độ mặc định:</strong> Hiển thị từ và nghĩa thông thường
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Existing Customizations -->
+    <% if @quiz_customizations.any? %>
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+          <h5 class="mb-0">📋 Các cấu hình của bạn</h5>
+        </div>
+        <div class="card-body p-0">
+          <% @quiz_customizations.each_with_index do |config, idx| %>
+            <div class="border-bottom p-3 <%= idx.even? ? 'bg-white' : 'bg-light' %>">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                  <h6 class="mb-2">
+                    <%= config.name %>
+                    <% if current_user.active_quiz_customization_id == config.id %>
+                      <span class="badge bg-success ms-2">Đang dùng</span>
+                    <% end %>
+                  </h6>
+                  <small class="text-muted">
+                    Câu hỏi: <%= config.question_rules.size %> quy tắc |
+                    Đáp án: <%= config.answer_rules.size %> quy tắc |
+                    Giải thích: <%= config.explanation_rules.size %> quy tắc
+                  </small>
+                </div>
+                <div class="d-flex gap-1 ms-2">
+                  <% if current_user.active_quiz_customization_id != config.id %>
+                    <%= button_to "Kích hoạt", activate_quiz_customization_path(config), method: :post,
+                        class: "btn btn-sm btn-outline-success" %>
+                  <% end %>
+                  <%= link_to "Sửa", edit_quiz_customization_path(config), class: "btn btn-sm btn-outline-primary" %>
+                  <%= button_to "Xóa", quiz_customization_path(config), method: :delete,
+                      class: "btn btn-sm btn-outline-danger",
+                      data: { turbo_confirm: "Bạn có chắc muốn xóa cấu hình '#{config.name}'?" } %>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
+    <!-- Create New Button -->
+    <div class="text-center">
+      <%= link_to "➕ Tạo cấu hình mới", new_quiz_customization_path, class: "btn btn-primary btn-lg" %>
+    </div>
+
+    <!-- Help Section -->
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-header bg-info text-white">
+        <h5 class="mb-0">💡 Hướng dẫn sử dụng</h5>
+      </div>
+      <div class="card-body">
+        <h6>Cách hoạt động:</h6>
+        <ul class="mb-3">
+          <li>Mỗi quy tắc trích xuất gồm 2 phần: <strong>Ký tự đánh dấu</strong> và <strong>Thứ tự</strong></li>
+          <li><strong>Ký tự đánh dấu:</strong> Ký tự hoặc cụm từ để tìm trong phần ghi chú (VD: 🇻🇳, ⭐, "Ví dụ:")</li>
+          <li><strong>Thứ tự:</strong> Dòng thứ mấy chứa ký tự đó (1, 2, 3...). Để 0 để lấy tất cả</li>
+          <li>Có thể thêm nhiều quy tắc cho mỗi phần (câu hỏi, đáp án, giải thích)</li>
+        </ul>
+
+        <h6>Ví dụ:</h6>
+        <p class="mb-2">Giả sử ghi chú của từ có nội dung:</p>
+        <pre class="bg-light p-2 border rounded small">食べる
+🇻🇳 Ăn
+🇻🇳 Thức ăn
+⭐ Động từ nhóm 2
+Ví dụ: ご飯を食べる</pre>
+        <p class="mb-2">Quy tắc trích xuất:</p>
+        <ul class="mb-0">
+          <li>Ký tự: "🇻🇳", Thứ tự: 1 → Kết quả: "Ăn"</li>
+          <li>Ký tự: "🇻🇳", Thứ tự: 2 → Kết quả: "Thức ăn"</li>
+          <li>Ký tự: "⭐", Thứ tự: 1 → Kết quả: "Động từ nhóm 2"</li>
+          <li>Ký tự: "Ví dụ:", Thứ tự: 1 → Kết quả: "Ví dụ: ご飯を食べる"</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
