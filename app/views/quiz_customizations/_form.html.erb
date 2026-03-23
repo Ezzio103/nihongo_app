@@ -89,9 +89,9 @@
   // Rule counter for unique IDs
   let ruleCounter = 0;
 
-  function addRule(type, sourceField = 'note', marker = '', index = 1, includeMarker = false) {
+  // Helper function to add rule DOM without modifying the array (for loading existing rules)
+  function addRuleDom(type, sourceField, marker, index, includeMarker, ruleId) {
     const container = document.getElementById(`${type}Rules`);
-    const ruleId = `${type}_rule_${ruleCounter++}`;
 
     const ruleHtml = `
       <div class="card mb-3" id="${ruleId}">
@@ -143,11 +143,20 @@
     `;
 
     container.insertAdjacentHTML('beforeend', ruleHtml);
+  }
 
-    // Add to rules array
-    const rules = getRulesArray(type);
-    rules.push({ source_field: sourceField, marker: marker, index: parseInt(index), include_marker: includeMarker, ruleId: ruleId });
-    updateHiddenField(type);
+  function addRule(type, sourceField = 'note', marker = '', index = 1, includeMarker = false, addToArray = true) {
+    const ruleId = `${type}_rule_${ruleCounter++}`;
+
+    // Add to DOM
+    addRuleDom(type, sourceField, marker, index, includeMarker, ruleId);
+
+    // Add to rules array only if specified (to avoid duplication when loading existing rules)
+    if (addToArray) {
+      const rules = getRulesArray(type);
+      rules.push({ source_field: sourceField, marker: marker, index: parseInt(index), include_marker: includeMarker, ruleId: ruleId });
+      updateHiddenField(type);
+    }
   }
 
   function removeRule(type, ruleId) {
@@ -199,14 +208,44 @@
   }
 
   // Initialize existing rules on page load
-  document.addEventListener('DOMContentLoaded', function() {
-    questionRules.forEach(rule => addRule('question', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker));
-    answerRules.forEach(rule => addRule('answer', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker));
-    explanationRules.forEach(rule => addRule('explanation', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker));
+  function initializeRules() {
+    // Clear existing rules from DOM (in case of re-initialization)
+    document.getElementById('questionRules').innerHTML = '';
+    document.getElementById('answerRules').innerHTML = '';
+    document.getElementById('explanationRules').innerHTML = '';
+
+    // Add ruleId to existing rules and render them
+    questionRules.forEach(rule => {
+      if (!rule.ruleId) {
+        rule.ruleId = `question_rule_${ruleCounter++}`;
+      }
+      addRuleDom('question', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker, rule.ruleId);
+    });
+    answerRules.forEach(rule => {
+      if (!rule.ruleId) {
+        rule.ruleId = `answer_rule_${ruleCounter++}`;
+      }
+      addRuleDom('answer', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker, rule.ruleId);
+    });
+    explanationRules.forEach(rule => {
+      if (!rule.ruleId) {
+        rule.ruleId = `explanation_rule_${ruleCounter++}`;
+      }
+      addRuleDom('explanation', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker, rule.ruleId);
+    });
+
+    // Update hidden fields with loaded rules
+    updateHiddenField('question');
+    updateHiddenField('answer');
+    updateHiddenField('explanation');
 
     // If no rules exist, add one empty rule for each
     if (questionRules.length === 0) addRule('question');
     if (answerRules.length === 0) addRule('answer');
     if (explanationRules.length === 0) addRule('explanation');
-  });
+  }
+
+  document.addEventListener('DOMContentLoaded', initializeRules);
+  // Also handle Turbo navigation
+  document.addEventListener('turbo:load', initializeRules);
 </script>
