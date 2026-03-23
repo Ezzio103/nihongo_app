@@ -421,7 +421,9 @@
           // Use custom text extraction if enabled
           if (customQuizEnabled) {
             questionLabel.textContent = 'Chọn đáp án đúng:';
-            questionEl.textContent = getQuestionText(currentQuizWord, showWord);
+            // Convert newlines to <br> for HTML display
+            const questionText = getQuestionText(currentQuizWord, showWord);
+            questionEl.innerHTML = escapeHtml(questionText).replace(/\n/g, '<br>');
           } else {
             if (showWord) {
               questionLabel.textContent = 'Chọn nghĩa đúng:';
@@ -447,7 +449,9 @@
             if (options[i]) {
               btn.dataset.optionId = options[i].id;
               // Use custom text extraction for answers if enabled
-              btn.textContent = getAnswerText(options[i], showWord);
+              // Convert newlines to <br> for HTML display
+              const answerText = getAnswerText(options[i], showWord);
+              btn.innerHTML = escapeHtml(answerText).replace(/\n/g, '<br>');
               btn.disabled = false;
               btn.className = 'btn btn-outline-primary btn-lg w-100 py-3 text-start quiz-option';
             }
@@ -471,7 +475,6 @@
         }
 
         // Override checkQuizAnswer to track score and handle timer
-        const originalCheckQuizAnswer = window.checkQuizAnswer;
         window.checkQuizAnswer = function(selectedId, btnElement) {
           // Prevent multiple answers
           if (questionAnswered) return;
@@ -483,12 +486,8 @@
           }
           document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
 
-          // Use our custom showQuizAnswer function instead of the original
-          if (timerEnabled) {
-            showQuizAnswer(selectedId, false);
-          } else {
-            originalCheckQuizAnswer(selectedId, btnElement);
-          }
+          // Always use showQuizAnswer to properly display custom explanation format
+          showQuizAnswer(selectedId, false);
         };
 
         function showQuizComplete() {
