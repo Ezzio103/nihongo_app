@@ -307,36 +307,65 @@
       counter.textContent = (i + 1) + '/' + wordsToProcess.length;
       statusText.textContent = 'Đang xử lý: ' + w.word + '...';
 
-      try {
-        var body = { word_id: w.id, action_type: actionType };
-        if (customPromptId) body.custom_prompt_id = customPromptId;
+      var maxRetries = 5; // Số lần retry tối đa cho mỗi từ
+      var retryCount = 0;
+      var wordSuccess = false;
 
-        var response = await fetch('/word_lists/' + batchWordListId + '/batch_ai_action', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrfToken,
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify(body)
-        });
+      while (retryCount <= maxRetries && !wordSuccess && !batchStopped) {
+        try {
+          var body = { word_id: w.id, action_type: actionType };
+          if (customPromptId) body.custom_prompt_id = customPromptId;
 
-        var data = await response.json();
-        if (data.success) {
-          successCount++;
-          addBatchLog(w.word + ' - OK', 'success');
-          // Update note cell in table
-          var noteCell = document.querySelector('#word_' + w.id + ' td:nth-child(5)');
-          if (noteCell && data.note) {
-            noteCell.textContent = data.note.length > 40 ? data.note.substring(0, 40) + '...' : data.note;
+          var response = await fetch('/word_lists/' + batchWordListId + '/batch_ai_action', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': csrfToken,
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(body)
+          });
+
+          var data = await response.json();
+          if (data.success) {
+            successCount++;
+            wordSuccess = true;
+            addBatchLog(w.word + ' - OK', 'success');
+            // Update note cell in table
+            var noteCell = document.querySelector('#word_' + w.id + ' td:nth-child(5)');
+            if (noteCell && data.note) {
+              noteCell.textContent = data.note.length > 40 ? data.note.substring(0, 40) + '...' : data.note;
+            }
+          } else if (data.rate_limited && retryCount < maxRetries) {
+            // Nếu gặp rate limit (429), retry với exponential backoff
+            retryCount++;
+            var retryDelay = Math.min(2 ** retryCount, 30); // 2s, 4s, 8s, 16s, 30s
+            addBatchLog(w.word + ' - Rate limit, retry ' + retryCount + '/' + maxRetries + ' sau ' + retryDelay + 's...', 'warning');
+            statusText.textContent = 'Chờ ' + retryDelay + 's trước khi retry: ' + w.word + '...';
+            await new Promise(resolve => setTimeout(resolve, retryDelay * 1000));
+          } else {
+            // Lỗi khác hoặc đã hết retry
+            failCount++;
+            if (data.rate_limited) {
+              addBatchLog(w.word + ' - Lỗi: Vẫn bị rate limit sau ' + maxRetries + ' lần thử', 'danger');
+            } else {
+              addBatchLog(w.word + ' - Lỗi: ' + (data.error || 'Unknown'), 'danger');
+            }
+            wordSuccess = true; // Đánh dấu để chuyển sang từ tiếp theo
           }
-        } else {
-          failCount++;
-          addBatchLog(w.word + ' - Lỗi: ' + (data.error || 'Unknown'), 'danger');
+        } catch (e) {
+          if (retryCount < maxRetries) {
+            retryCount++;
+            var retryDelay = Math.min(2 ** retryCount, 30);
+            addBatchLog(w.word + ' - Lỗi kết nối, retry ' + retryCount + '/' + maxRetries + ' sau ' + retryDelay + 's...', 'warning');
+            statusText.textContent = 'Chờ ' + retryDelay + 's trước khi retry: ' + w.word + '...';
+            await new Promise(resolve => setTimeout(resolve, retryDelay * 1000));
+          } else {
+            failCount++;
+            addBatchLog(w.word + ' - Lỗi kết nối sau ' + maxRetries + ' lần thử', 'danger');
+            wordSuccess = true; // Đánh dấu để chuyển sang từ tiếp theo
+          }
         }
-      } catch (e) {
-        failCount++;
-        addBatchLog(w.word + ' - Lỗi kết nối', 'danger');
       }
     }
 

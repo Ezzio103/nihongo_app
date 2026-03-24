@@ -345,7 +345,13 @@ class WordListsController < ApplicationController
 
       render json: { success: true, word_id: word.id, response: result[:content], note: new_note }
     else
-      render json: { success: false, word_id: word.id, error: result[:error] || "Lỗi khi gọi AI." }
+      # Trả về rate_limited flag để client có thể retry
+      render json: {
+        success: false,
+        word_id: word.id,
+        error: result[:error] || "Lỗi khi gọi AI.",
+        rate_limited: result[:rate_limited] || false
+      }
     end
   end
 

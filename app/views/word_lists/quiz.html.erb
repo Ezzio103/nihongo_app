@@ -347,25 +347,29 @@
             clearTimeout(autoNextTimeout);
             clearInterval(countdownInterval);
 
-            // Show countdown in next button
-            const nextBtn = document.getElementById('quizNextBtn');
-            if (nextBtn) {
-              let countdown = autoNextDelay;
-              nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
-              nextBtn.classList.remove('d-none');
+            // Use setTimeout to allow browser to render the explanation before starting countdown
+            // This prevents the explanation from being delayed when timer values are large
+            setTimeout(() => {
+              // Show countdown in next button
+              const nextBtn = document.getElementById('quizNextBtn');
+              if (nextBtn) {
+                let countdown = autoNextDelay;
+                nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+                nextBtn.classList.remove('d-none');
 
-              countdownInterval = setInterval(() => {
-                if (!isPaused) {
-                  countdown--;
-                  if (countdown > 0) {
-                    nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
-                  } else {
-                    clearInterval(countdownInterval);
-                    loadNextQuizQuestion();
+                countdownInterval = setInterval(() => {
+                  if (!isPaused) {
+                    countdown--;
+                    if (countdown > 0) {
+                      nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+                    } else {
+                      clearInterval(countdownInterval);
+                      loadNextQuizQuestion();
+                    }
                   }
-                }
-              }, 1000);
-            }
+                }, 1000);
+              }
+            }, 0);
           } else {
             // Show normal next button
             const nextBtn = document.getElementById('quizNextBtn');

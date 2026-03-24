@@ -58,6 +58,13 @@ class GeminiService
           return result
         elsif result[:rate_limited]
           Rails.logger.warn "[GeminiService] Key #{current_key_index + 1} bị rate limit, chuyển key..."
+
+          # Exponential backoff: chờ trước khi thử key tiếp theo
+          # Delay: 1s, 2s, 4s, 8s, ... (tối đa 30s)
+          delay = [2 ** attempts, 30].min
+          Rails.logger.info "[GeminiService] Chờ #{delay}s trước khi thử key tiếp theo..."
+          sleep(delay)
+
           rotate_key!
           attempts += 1
           last_error = result[:error]
@@ -65,6 +72,11 @@ class GeminiService
           last_error = result[:error]
           # Thử key khác cho lỗi 403 (quota/invalid key)
           if result[:error]&.include?("403")
+            # Cũng áp dụng delay cho 403 errors
+            delay = [2 ** attempts, 30].min
+            Rails.logger.info "[GeminiService] Chờ #{delay}s trước khi thử key tiếp theo..."
+            sleep(delay)
+
             rotate_key!
             attempts += 1
           else
@@ -73,7 +85,7 @@ class GeminiService
         end
       end
 
-      { success: false, error: "Tất cả API keys đều bị giới hạn. Lỗi cuối: #{last_error}" }
+      { success: false, rate_limited: true, error: "Tất cả API keys đều bị giới hạn. Lỗi cuối: #{last_error}" }
     end
 
     # Giải thích từ
