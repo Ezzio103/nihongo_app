@@ -106,6 +106,12 @@
       </div>
 
       <script>
+        // Cleanup any existing quiz state from previous page loads
+        // This is critical for handling page reloads during quiz
+        if (window.quizCleanup) {
+          window.quizCleanup();
+        }
+
         let quizWords = [];
         let quizIndex = 0;
         let quizCorrect = 0;
@@ -135,6 +141,7 @@
         let countdownInterval = null;
         let questionAnswered = false;
         let isPaused = false;
+        let keyboardHandler = null;
 
         function shuffleArray(arr) {
           for (let i = arr.length - 1; i > 0; i--) {
@@ -250,9 +257,18 @@
         }
 
         function stopTimer() {
-          clearInterval(timerInterval);
-          clearTimeout(autoNextTimeout);
-          clearInterval(countdownInterval);
+          if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+          }
+          if (autoNextTimeout) {
+            clearTimeout(autoNextTimeout);
+            autoNextTimeout = null;
+          }
+          if (countdownInterval) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+          }
         }
 
         function togglePause() {
@@ -310,10 +326,7 @@
           questionAnswered = true;
 
           // Stop ALL timers immediately - question timer and any pending countdowns
-          clearInterval(timerInterval);
-          clearTimeout(autoNextTimeout);
-          clearInterval(countdownInterval);
-          timerInterval = null;
+          stopTimer();
 
           const buttons = document.querySelectorAll('.quiz-option');
           buttons.forEach(btn => {
@@ -333,7 +346,7 @@
           const correctText = correctButton ? escapeHtml(correctButton.textContent.trim()) : '';
 
           // Get explanation text and preserve newlines
-          const explanationText = escapeHtml(getExplanationText(currentQuizWord)).replace(/\n/g, '<br>');
+          const explanationText = currentQuizWord ? escapeHtml(getExplanationText(currentQuizWord)).replace(/\n/g, '<br>') : '';
 
           if (resultDiv) {
             if (selectedId === window.quizCorrectId) {
@@ -344,6 +357,8 @@
               resultDiv.innerHTML = `<div class="alert alert-danger">Sai rồi!<br><small>Đáp án đúng: <strong>${correctText}</strong><br>${explanationText}</small></div>`;
             }
             resultDiv.classList.remove('d-none');
+            // Force a reflow to ensure the DOM update is applied immediately
+            resultDiv.offsetHeight;
           }
 
           // Auto-advance to next question if timer is enabled
@@ -363,6 +378,7 @@
                     nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
                   } else {
                     clearInterval(countdownInterval);
+                    countdownInterval = null;
                     loadNextQuizQuestion();
                   }
                 }
@@ -481,10 +497,9 @@
           // Prevent multiple answers
           if (questionAnswered) return;
 
-          // Immediately stop the question timer and set flag
+          // Immediately stop ALL timers and set flag
           questionAnswered = true;
-          clearInterval(timerInterval);
-          timerInterval = null;
+          stopTimer();
 
           quizTotal++;
           if (selectedId === window.quizCorrectId) {
@@ -563,8 +578,21 @@
           }
         }
 
-        // Add keyboard event listener
-        document.addEventListener('keydown', handleKeyPress);
+        // Remove old keyboard event listener if exists and add new one
+        if (keyboardHandler) {
+          document.removeEventListener('keydown', keyboardHandler);
+        }
+        keyboardHandler = handleKeyPress;
+        document.addEventListener('keydown', keyboardHandler);
+
+        // Global cleanup function for page reloads
+        window.quizCleanup = function() {
+          stopTimer();
+          if (keyboardHandler) {
+            document.removeEventListener('keydown', keyboardHandler);
+            keyboardHandler = null;
+          }
+        };
 
         // Initialize quiz immediately or wait for app ready
         // This handles both cases: when app is already ready and when it's still loading
