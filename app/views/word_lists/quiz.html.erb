@@ -566,13 +566,23 @@
         // Add keyboard event listener
         document.addEventListener('keydown', handleKeyPress);
 
-        // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
-        // Wait for application.js module to load
-        if (window._nihongoReady) {
-          initQuiz();
-        } else {
-          window.addEventListener('nihongo:ready', function() { initQuiz(); }, { once: true });
+        // Initialize quiz immediately or wait for app ready
+        // This handles both cases: when app is already ready and when it's still loading
+        function startQuizWhenReady() {
+          if (window._nihongoReady) {
+            // App already ready, start immediately
+            initQuiz();
+          } else {
+            // Wait for app to be ready
+            window.addEventListener('nihongo:ready', function() {
+              initQuiz();
+            }, { once: true });
+          }
         }
+
+        // Try to start immediately (for most cases)
+        // Use setTimeout to ensure DOM is fully rendered
+        setTimeout(startQuizWhenReady, 0);
       </script>
     <% end %>
   </div>
