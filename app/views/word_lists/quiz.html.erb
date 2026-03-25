@@ -306,9 +306,14 @@
         }
 
         function showQuizAnswer(selectedId, isTimeout = false) {
-          // Immediately stop the question timer
-          clearInterval(timerInterval);
+          // Immediately mark as answered to prevent any race conditions
           questionAnswered = true;
+
+          // Stop ALL timers immediately - question timer and any pending countdowns
+          clearInterval(timerInterval);
+          clearTimeout(autoNextTimeout);
+          clearInterval(countdownInterval);
+          timerInterval = null;
 
           const buttons = document.querySelectorAll('.quiz-option');
           buttons.forEach(btn => {
@@ -343,33 +348,26 @@
 
           // Auto-advance to next question if timer is enabled
           if (timerEnabled) {
-            // Clear any existing auto-next timeout and countdown
-            clearTimeout(autoNextTimeout);
-            clearInterval(countdownInterval);
+            // Show countdown in next button immediately
+            const nextBtn = document.getElementById('quizNextBtn');
+            if (nextBtn) {
+              let countdown = autoNextDelay;
+              nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+              nextBtn.classList.remove('d-none');
 
-            // Use setTimeout to allow browser to render the explanation before starting countdown
-            // This prevents the explanation from being delayed when timer values are large
-            setTimeout(() => {
-              // Show countdown in next button
-              const nextBtn = document.getElementById('quizNextBtn');
-              if (nextBtn) {
-                let countdown = autoNextDelay;
-                nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
-                nextBtn.classList.remove('d-none');
-
-                countdownInterval = setInterval(() => {
-                  if (!isPaused) {
-                    countdown--;
-                    if (countdown > 0) {
-                      nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
-                    } else {
-                      clearInterval(countdownInterval);
-                      loadNextQuizQuestion();
-                    }
+              // Start countdown interval immediately
+              countdownInterval = setInterval(() => {
+                if (!isPaused) {
+                  countdown--;
+                  if (countdown > 0) {
+                    nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
+                  } else {
+                    clearInterval(countdownInterval);
+                    loadNextQuizQuestion();
                   }
-                }, 1000);
-              }
-            }, 0);
+                }
+              }, 1000);
+            }
           } else {
             // Show normal next button
             const nextBtn = document.getElementById('quizNextBtn');
@@ -483,7 +481,11 @@
           // Prevent multiple answers
           if (questionAnswered) return;
 
+          // Immediately stop the question timer and set flag
           questionAnswered = true;
+          clearInterval(timerInterval);
+          timerInterval = null;
+
           quizTotal++;
           if (selectedId === window.quizCorrectId) {
             quizCorrect++;
