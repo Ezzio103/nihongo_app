@@ -59,34 +59,69 @@ async function sendAiMessage(message) {
 
   const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
-  try {
-    const response = await fetch('/ai/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken,
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        messages: aiChatHistory,
-        context_word: aiCurrentWord,
-        message: message
-      })
-    });
+  const maxRetries = 5; // Maximum retry attempts
+  let retryCount = 0;
+  let lastError = null;
 
-    const data = await response.json();
-    removeLoading();
+  while (retryCount <= maxRetries) {
+    try {
+      const response = await fetch('/ai/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          messages: aiChatHistory,
+          context_word: aiCurrentWord,
+          message: message
+        })
+      });
 
-    if (data.success && data.response) {
-      appendAiMessage(data.response);
-      aiChatHistory.push({ role: 'assistant', content: data.response });
-    } else {
-      appendAiMessage(data.error || 'C\u00F3 l\u1ED7i x\u1EA3y ra. Vui l\u00F2ng th\u1EED l\u1EA1i.');
+      const data = await response.json();
+
+      if (data.success && data.response) {
+        removeLoading();
+        appendAiMessage(data.response);
+        aiChatHistory.push({ role: 'assistant', content: data.response });
+        return;
+      } else if (data.rate_limited && retryCount < maxRetries) {
+        // Rate limit error - retry with exponential backoff
+        retryCount++;
+        const retryDelay = Math.min(2 ** retryCount, 30); // 2s, 4s, 8s, 16s, 30s
+        updateLoadingMessage(`Rate limit, đang thử lại (${retryCount}/${maxRetries}) sau ${retryDelay}s...`);
+        await new Promise(resolve => setTimeout(resolve, retryDelay * 1000));
+        lastError = data.error;
+      } else {
+        // Other error or max retries reached
+        removeLoading();
+        if (data.rate_limited) {
+          appendAiMessage(`Vẫn bị rate limit sau ${maxRetries} lần thử. Vui lòng thử lại sau.`);
+        } else {
+          appendAiMessage(data.error || 'Có lỗi xảy ra. Vui lòng thử lại.');
+        }
+        return;
+      }
+    } catch (error) {
+      if (retryCount < maxRetries) {
+        // Network error - retry with exponential backoff
+        retryCount++;
+        const retryDelay = Math.min(2 ** retryCount, 30);
+        updateLoadingMessage(`Lỗi kết nối, đang thử lại (${retryCount}/${maxRetries}) sau ${retryDelay}s...`);
+        await new Promise(resolve => setTimeout(resolve, retryDelay * 1000));
+        lastError = error.message;
+      } else {
+        removeLoading();
+        appendAiMessage('Lỗi kết nối sau ' + maxRetries + ' lần thử. Vui lòng thử lại.');
+        return;
+      }
     }
-  } catch (error) {
-    removeLoading();
-    appendAiMessage('L\u1ED7i k\u1EBFt n\u1ED1i. Vui l\u00F2ng th\u1EED l\u1EA1i.');
   }
+
+  // If we get here, all retries failed
+  removeLoading();
+  appendAiMessage(lastError || 'Đã thử ' + maxRetries + ' lần nhưng vẫn lỗi. Vui lòng thử lại sau.');
 }
 
 async function quickAiAction(actionType) {
@@ -134,31 +169,66 @@ async function callAiEndpoint(url, params) {
 
   const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken,
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(params)
-    });
+  const maxRetries = 5; // Maximum retry attempts
+  let retryCount = 0;
+  let lastError = null;
 
-    const data = await response.json();
-    removeLoading();
+  while (retryCount <= maxRetries) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(params)
+      });
 
-    if (data.success && data.response) {
-      appendAiMessage(data.response);
-      aiChatHistory.push({ role: 'user', content: displayMessage });
-      aiChatHistory.push({ role: 'assistant', content: data.response });
-    } else {
-      appendAiMessage(data.error || 'C\u00F3 l\u1ED7i x\u1EA3y ra.');
+      const data = await response.json();
+
+      if (data.success && data.response) {
+        removeLoading();
+        appendAiMessage(data.response);
+        aiChatHistory.push({ role: 'user', content: displayMessage });
+        aiChatHistory.push({ role: 'assistant', content: data.response });
+        return;
+      } else if (data.rate_limited && retryCount < maxRetries) {
+        // Rate limit error - retry with exponential backoff
+        retryCount++;
+        const retryDelay = Math.min(2 ** retryCount, 30); // 2s, 4s, 8s, 16s, 30s
+        updateLoadingMessage(`Rate limit, đang thử lại (${retryCount}/${maxRetries}) sau ${retryDelay}s...`);
+        await new Promise(resolve => setTimeout(resolve, retryDelay * 1000));
+        lastError = data.error;
+      } else {
+        // Other error or max retries reached
+        removeLoading();
+        if (data.rate_limited) {
+          appendAiMessage(`Vẫn bị rate limit sau ${maxRetries} lần thử. Vui lòng thử lại sau.`);
+        } else {
+          appendAiMessage(data.error || 'Có lỗi xảy ra.');
+        }
+        return;
+      }
+    } catch (error) {
+      if (retryCount < maxRetries) {
+        // Network error - retry with exponential backoff
+        retryCount++;
+        const retryDelay = Math.min(2 ** retryCount, 30);
+        updateLoadingMessage(`Lỗi kết nối, đang thử lại (${retryCount}/${maxRetries}) sau ${retryDelay}s...`);
+        await new Promise(resolve => setTimeout(resolve, retryDelay * 1000));
+        lastError = error.message;
+      } else {
+        removeLoading();
+        appendAiMessage('Lỗi kết nối sau ' + maxRetries + ' lần thử. Vui lòng thử lại.');
+        return;
+      }
     }
-  } catch (error) {
-    removeLoading();
-    appendAiMessage('L\u1ED7i k\u1EBFt n\u1ED1i. Vui l\u00F2ng th\u1EED l\u1EA1i.');
   }
+
+  // If we get here, all retries failed
+  removeLoading();
+  appendAiMessage(lastError || 'Đã thử ' + maxRetries + ' lần nhưng vẫn lỗi. Vui lòng thử lại sau.');
 }
 
 function appendUserMessage(text) {
@@ -194,6 +264,17 @@ function appendLoading() {
   div.innerHTML = '<div class="bg-light border rounded-3 py-2 px-3"><div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>\u0110ang suy ngh\u0129...</div>';
   messagesArea.appendChild(div);
   messagesArea.scrollTop = messagesArea.scrollHeight;
+}
+
+function updateLoadingMessage(message) {
+  const el = document.getElementById('aiLoadingIndicator');
+  if (el) {
+    el.innerHTML = `<div class="bg-light border rounded-3 py-2 px-3"><div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>${escapeHtml(message)}</div>`;
+    const messagesArea = document.getElementById('aiChatMessages');
+    if (messagesArea) {
+      messagesArea.scrollTop = messagesArea.scrollHeight;
+    }
+  }
 }
 
 function removeLoading() {

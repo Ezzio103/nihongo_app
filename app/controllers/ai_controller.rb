@@ -17,7 +17,7 @@ class AiController < ApplicationController
     end
 
     result = GeminiService.chat(messages, context_word, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 
   # POST /ai/explain
@@ -32,7 +32,7 @@ class AiController < ApplicationController
     end
 
     result = GeminiService.explain_word(word, phonetic, meaning, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 
   # POST /ai/examples
@@ -47,7 +47,7 @@ class AiController < ApplicationController
     end
 
     result = GeminiService.get_examples(word, phonetic, meaning, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 
   # POST /ai/template_note
@@ -62,7 +62,7 @@ class AiController < ApplicationController
     end
 
     result = GeminiService.get_template_note(word, phonetic, meaning, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 
   # POST /ai/translation_sentence
@@ -77,7 +77,7 @@ class AiController < ApplicationController
     end
 
     result = GeminiService.generate_translation_sentence(word, phonetic, meaning, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 
   # POST /ai/evaluate_translation
@@ -93,7 +93,7 @@ class AiController < ApplicationController
     end
 
     result = GeminiService.evaluate_translation(word, vietnamese_sentence, user_translation, meaning, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 
   # POST /ai/custom_prompt
@@ -112,6 +112,6 @@ class AiController < ApplicationController
     full_prompt = "#{AiPrompts::SYSTEM_RULE}\n\n#{rendered}"
 
     result = GeminiService.call_api(full_prompt, user_id: current_user.id)
-    render json: { success: result[:success], response: result[:content], error: result[:error] }
+    render json: { success: result[:success], response: result[:content], error: result[:error], rate_limited: result[:rate_limited] }
   end
 end
