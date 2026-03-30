@@ -12,6 +12,7 @@ class Word < ApplicationRecord
   scope :by_star, ->(star) { where(star: star) if star.present? }
   scope :by_type, ->(type) { where(word_type: type) if type.present? }
   scope :search_word, ->(query) { where("word ILIKE :q OR phonetic ILIKE :q OR meaning ILIKE :q", q: "%#{query}%") if query.present? }
+  scope :search_word_not, ->(query) { where.not("word ILIKE :q OR phonetic ILIKE :q OR meaning ILIKE :q", q: "%#{query}%") if query.present? }
   scope :ordered, -> { order(:display_order, :id) }
 
   before_create :set_display_order

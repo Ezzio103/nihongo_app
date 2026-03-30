@@ -17,7 +17,14 @@ class WordListsController < ApplicationController
 
   def show
     @words = @word_list.words
-    @words = @words.search_word(params[:q]) if params[:q].present?
+    # Tìm kiếm: nếu có exclude_search thì dùng search_word_not, ngược lại dùng search_word
+    if params[:q].present?
+      if params[:exclude_search] == "1"
+        @words = @words.search_word_not(params[:q])
+      else
+        @words = @words.search_word(params[:q])
+      end
+    end
     @words = @words.by_star(params[:star]) if params[:star].present?
     @words = @words.by_type(params[:word_type]) if params[:word_type].present?
 
