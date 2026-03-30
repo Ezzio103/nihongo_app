@@ -32,6 +32,8 @@
       <%= link_to "Export Excel", export_excel_word_list_path(@word_list), class: "btn btn-outline-info btn-sm" %>
       <%
         filter_params = {}
+        filter_params[:q] = params[:q] if params[:q].present?
+        filter_params[:exclude_search] = params[:exclude_search] if params[:exclude_search].present?
         filter_params[:star] = params[:star] if params[:star].present?
         filter_params[:word_type] = params[:word_type] if params[:word_type].present?
         filter_params[:sort] = params[:sort] if params[:sort].present?
@@ -118,6 +120,10 @@
       <div class="col-md-3">
         <label class="form-label small text-muted">Tìm kiếm</label>
         <%= f.text_field :q, value: params[:q], class: "form-control form-control-sm", placeholder: "Từ, phiên âm, nghĩa..." %>
+        <div class="form-check form-check-sm mt-1">
+          <%= f.check_box :exclude_search, { class: "form-check-input", checked: params[:exclude_search] == "1" }, "1", "0" %>
+          <%= f.label :exclude_search, "Tìm từ KHÔNG chứa", class: "form-check-label small" %>
+        </div>
       </div>
       <div class="col-md-2">
         <label class="form-label small text-muted">Lọc theo sao</label>
@@ -238,8 +244,8 @@
 <% end %>
 
 <script>
-  // Word data for batch processing
-  var batchWordData = <%= raw (@word_list.words.order(:id).select(:id, :word, :phonetic, :meaning).map { |w|
+  // Word data for batch processing - sử dụng @words đã được filter
+  var batchWordData = <%= raw (@words.map { |w|
     { id: w.id, word: w.word, phonetic: w.phonetic.to_s, meaning: w.meaning.to_s }
   }).to_json %>;
   var batchWordListId = <%= @word_list.id %>;

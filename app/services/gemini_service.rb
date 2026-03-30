@@ -187,8 +187,9 @@ class GeminiService
         end
       end
     rescue Net::OpenTimeout, Net::ReadTimeout => e
-      Rails.logger.error "[GeminiService] Timeout: #{e.message}"
-      { success: false, error: "Hết thời gian kết nối (#{e.class.name}). Vui lòng thử lại." }
+      Rails.logger.warn "[GeminiService] Timeout: #{e.message}"
+      # Timeout nên được retry như rate limit
+      { success: false, rate_limited: true, error: "Hết thời gian kết nối (#{e.class.name}). Đang thử lại..." }
     rescue Errno::ECONNREFUSED, Errno::ECONNRESET, SocketError => e
       Rails.logger.error "[GeminiService] Network error: #{e.message}"
       { success: false, error: "Lỗi kết nối mạng: #{e.message}" }
