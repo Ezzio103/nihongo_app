@@ -172,8 +172,19 @@ class GeminiService
         rescue
           "#{response.code} - #{response.message}"
         end
-        Rails.logger.error "[GeminiService] Lỗi API: #{error_message}"
-        { success: false, error: "Lỗi API: #{error_message}" }
+
+        # Check if error message indicates high demand or resource exhaustion
+        is_high_demand = error_message.to_s.downcase.include?("high demand") ||
+                        error_message.to_s.downcase.include?("resource_exhausted") ||
+                        (response.code == 503) # Service unavailable
+
+        if is_high_demand
+          Rails.logger.warn "[GeminiService] High demand/resource exhausted: #{error_message}"
+          { success: false, rate_limited: true, error: "API đang quá tải (high demand): #{error_message}" }
+        else
+          Rails.logger.error "[GeminiService] Lỗi API: #{error_message}"
+          { success: false, error: "Lỗi API: #{error_message}" }
+        end
       end
     rescue Net::OpenTimeout, Net::ReadTimeout => e
       Rails.logger.error "[GeminiService] Timeout: #{e.message}"
