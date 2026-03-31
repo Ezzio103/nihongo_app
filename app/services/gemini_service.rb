@@ -1,5 +1,5 @@
-# Gemini AI Service với failover 3 API keys
-# Đã tối ưu: không memoize api_keys để tránh cache rỗng, tăng timeout, xử lý lỗi tốt hơn
+# Gemini AI Service với failover multiple API keys
+# Tối ưu: random key selection cho concurrent requests, không memoize api_keys, tăng timeout, xử lý lỗi tốt hơn
 class GeminiService
   API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent"
 
@@ -29,16 +29,9 @@ class GeminiService
       keys
     end
 
-    def current_key_index
-      @current_key_index ||= 0
-    end
-
-    def rotate_key!
-      @current_key_index = (@current_key_index || 0) + 1
-    end
-
     # Gọi API Gemini với failover - thử tất cả keys trước khi báo lỗi
     # Tham số user_id: ID của user để lấy user API keys (nếu có)
+    # Sử dụng random key selection để hỗ trợ concurrent requests
     def call_api(prompt, user_id: nil)
       keys = all_available_keys(user_id)
       if keys.empty?
@@ -46,18 +39,20 @@ class GeminiService
         return { success: false, error: "Chưa cấu hình API key. Kiểm tra GEMINI_API_KEY_1/2/3 trong Environment Variables hoặc thêm API key cá nhân." }
       end
 
+      # Tạo danh sách thử nghiệm với thứ tự ngẫu nhiên để hỗ trợ concurrent requests
+      # Mỗi request sẽ có cơ hội sử dụng key khác nhau khi chạy song song
+      shuffled_keys = keys.shuffle
       attempts = 0
-      max_attempts = keys.length
+      max_attempts = shuffled_keys.length
       last_error = nil
 
-      while attempts < max_attempts
-        key = keys[current_key_index % keys.length]
+      shuffled_keys.each_with_index do |key, index|
         result = make_request(key, prompt)
 
         if result[:success]
           return result
         elsif result[:rate_limited]
-          Rails.logger.warn "[GeminiService] Key #{current_key_index + 1} bị rate limit, chuyển key..."
+          Rails.logger.warn "[GeminiService] Key #{index + 1}/#{max_attempts} bị rate limit, thử key khác..."
 
           # Exponential backoff: chờ trước khi thử key tiếp theo
           # Delay: 1s, 2s, 4s, 8s, ... (tối đa 30s)
@@ -65,7 +60,6 @@ class GeminiService
           Rails.logger.info "[GeminiService] Chờ #{delay}s trước khi thử key tiếp theo..."
           sleep(delay)
 
-          rotate_key!
           attempts += 1
           last_error = result[:error]
         else
@@ -77,7 +71,6 @@ class GeminiService
             Rails.logger.info "[GeminiService] Chờ #{delay}s trước khi thử key tiếp theo..."
             sleep(delay)
 
-            rotate_key!
             attempts += 1
           else
             return result
