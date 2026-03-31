@@ -1,0 +1,271 @@
+<% content_for(:title, "#{@review_customization.new_record? ? 'Tạo' : 'Sửa'} cấu hình ôn tập - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-10 col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="fw-bold mb-0"><%= @review_customization.new_record? ? 'Tạo' : 'Sửa' %> cấu hình ôn tập</h2>
+      <%= link_to "← Quay lại", review_customizations_path, class: "btn btn-outline-secondary btn-sm" %>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <%= form_with model: @review_customization, data: { turbo: false } do |f| %>
+          <!-- Name -->
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Tên cấu hình</label>
+            <%= f.text_field :name, class: "form-control", placeholder: "VD: Ôn tập theo tiếng Việt" %>
+          </div>
+
+          <hr>
+
+          <!-- Column Count -->
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Số lượng cột</label>
+            <%= f.number_field :column_count, class: "form-control", min: 1, max: 10, value: @review_customization.column_count || 3, onchange: "updateColumnCount()" %>
+            <small class="text-muted">Chọn số cột hiển thị trong trang ôn tập (1-10)</small>
+          </div>
+
+          <hr>
+
+          <!-- Columns Configuration -->
+          <div id="columnsContainer">
+            <!-- Columns will be dynamically added here -->
+          </div>
+
+          <!-- Hidden field to store JSON -->
+          <%= f.hidden_field :columns_format, id: "columns_format_field" %>
+
+          <hr>
+
+          <div class="d-grid">
+            <%= f.submit @review_customization.new_record? ? 'Tạo cấu hình' : 'Lưu thay đổi', class: "btn btn-primary btn-lg" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Store columns configuration
+  let columnsConfig = <%= raw @review_customization.columns_format.presence || '[]' %>;
+
+  // Rule counter for unique IDs
+  let ruleCounter = 0;
+
+  // Initialize column count from form field
+  function getColumnCount() {
+    return parseInt(document.querySelector('input[name="review_customization[column_count]"]').value) || 3;
+  }
+
+  // Update columns when count changes
+  function updateColumnCount() {
+    const newCount = getColumnCount();
+
+    // Adjust columnsConfig array
+    if (columnsConfig.length < newCount) {
+      // Add new columns
+      for (let i = columnsConfig.length; i < newCount; i++) {
+        columnsConfig.push({
+          name: `Cột ${i + 1}`,
+          rules: [{ source_field: 'word', marker: '', index: 0, include_marker: false }],
+          keyboard_shortcut: (i + 1).toString()
+        });
+      }
+    } else if (columnsConfig.length > newCount) {
+      // Remove extra columns
+      columnsConfig = columnsConfig.slice(0, newCount);
+    }
+
+    renderColumns();
+    updateHiddenField();
+  }
+
+  // Render all columns
+  function renderColumns() {
+    const container = document.getElementById('columnsContainer');
+    container.innerHTML = '';
+
+    columnsConfig.forEach((col, colIndex) => {
+      const columnHtml = createColumnHtml(col, colIndex);
+      container.insertAdjacentHTML('beforeend', columnHtml);
+    });
+  }
+
+  // Create HTML for a single column
+  function createColumnHtml(col, colIndex) {
+    const colId = `column_${colIndex}`;
+
+    let rulesHtml = '';
+    col.rules.forEach((rule, ruleIndex) => {
+      rulesHtml += createRuleHtml(colIndex, ruleIndex, rule);
+    });
+
+    return `
+      <div class="mb-4 border rounded p-3 bg-light" id="${colId}">
+        <h5 class="mb-3">📊 Cột ${colIndex + 1}</h5>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-8">
+            <label class="form-label small">Tên cột</label>
+            <input type="text" class="form-control" value="${escapeHtml(col.name)}"
+                   onchange="updateColumnName(${colIndex}, this.value)">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small">Phím tắt (1-9)</label>
+            <input type="text" class="form-control" maxlength="1" pattern="[1-9]"
+                   value="${escapeHtml(col.keyboard_shortcut || '')}"
+                   onchange="updateKeyboardShortcut(${colIndex}, this.value)"
+                   placeholder="VD: ${colIndex + 1}">
+            <small class="text-muted">Phím để ẩn/hiện cột</small>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <strong>Quy tắc trích xuất:</strong>
+        </div>
+
+        <div id="column_${colIndex}_rules">
+          ${rulesHtml}
+        </div>
+
+        <button type="button" class="btn btn-sm btn-outline-primary"
+                onclick="addRule(${colIndex})">
+          ➕ Thêm quy tắc
+        </button>
+      </div>
+    `;
+  }
+
+  // Create HTML for a single rule
+  function createRuleHtml(colIndex, ruleIndex, rule) {
+    const ruleId = `rule_${colIndex}_${ruleIndex}`;
+
+    return `
+      <div class="card mb-2" id="${ruleId}">
+        <div class="card-body p-2">
+          <div class="row g-2">
+            <div class="col-md-3">
+              <label class="form-label small">Trường dữ liệu</label>
+              <select class="form-select form-select-sm"
+                      onchange="updateRule(${colIndex}, ${ruleIndex}, 'source_field', this.value)">
+                <option value="word" ${rule.source_field === 'word' ? 'selected' : ''}>Từ</option>
+                <option value="phonetic" ${rule.source_field === 'phonetic' ? 'selected' : ''}>Phiên âm</option>
+                <option value="meaning" ${rule.source_field === 'meaning' ? 'selected' : ''}>Nghĩa</option>
+                <option value="note" ${rule.source_field === 'note' ? 'selected' : ''}>Ghi chú</option>
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small">Ký tự đánh dấu</label>
+              <input type="text" class="form-control form-control-sm"
+                     placeholder="VD: 🇻🇳"
+                     value="${escapeHtml(rule.marker)}"
+                     onchange="updateRule(${colIndex}, ${ruleIndex}, 'marker', this.value)">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Thứ tự</label>
+              <input type="number" class="form-control form-control-sm"
+                     min="0" value="${rule.index}"
+                     onchange="updateRule(${colIndex}, ${ruleIndex}, 'index', this.value)">
+            </div>
+            <div class="col-md-2">
+              <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox"
+                       id="include_marker_${ruleId}"
+                       ${rule.include_marker ? 'checked' : ''}
+                       onchange="updateRule(${colIndex}, ${ruleIndex}, 'include_marker', this.checked)">
+                <label class="form-check-label small" for="include_marker_${ruleId}">
+                  Bao gồm ký tự
+                </label>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-danger mt-1"
+                  onclick="removeRule(${colIndex}, ${ruleIndex})">
+            Xóa
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Update column name
+  function updateColumnName(colIndex, value) {
+    columnsConfig[colIndex].name = value;
+    updateHiddenField();
+  }
+
+  // Update keyboard shortcut
+  function updateKeyboardShortcut(colIndex, value) {
+    columnsConfig[colIndex].keyboard_shortcut = value;
+    updateHiddenField();
+  }
+
+  // Add a new rule to a column
+  function addRule(colIndex) {
+    columnsConfig[colIndex].rules.push({
+      source_field: 'note',
+      marker: '',
+      index: 1,
+      include_marker: false
+    });
+    renderColumns();
+    updateHiddenField();
+  }
+
+  // Remove a rule from a column
+  function removeRule(colIndex, ruleIndex) {
+    if (columnsConfig[colIndex].rules.length > 1) {
+      columnsConfig[colIndex].rules.splice(ruleIndex, 1);
+      renderColumns();
+      updateHiddenField();
+    } else {
+      alert('Mỗi cột phải có ít nhất 1 quy tắc');
+    }
+  }
+
+  // Update a rule field
+  function updateRule(colIndex, ruleIndex, field, value) {
+    const rule = columnsConfig[colIndex].rules[ruleIndex];
+    if (field === 'index') {
+      rule[field] = parseInt(value);
+    } else {
+      rule[field] = value;
+    }
+    updateHiddenField();
+  }
+
+  // Update hidden field with JSON
+  function updateHiddenField() {
+    document.getElementById('columns_format_field').value = JSON.stringify(columnsConfig);
+  }
+
+  // Escape HTML for display
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Initialize on page load
+  function initializeForm() {
+    const columnCount = getColumnCount();
+
+    // If no columns config exists, create default
+    if (columnsConfig.length === 0) {
+      for (let i = 0; i < columnCount; i++) {
+        columnsConfig.push({
+          name: `Cột ${i + 1}`,
+          rules: [{ source_field: i === 0 ? 'word' : i === 1 ? 'phonetic' : 'meaning', marker: '', index: 0, include_marker: false }],
+          keyboard_shortcut: (i + 1).toString()
+        });
+      }
+    }
+
+    renderColumns();
+    updateHiddenField();
+  }
+
+  document.addEventListener('DOMContentLoaded', initializeForm);
+  document.addEventListener('turbo:load', initializeForm);
+</script>

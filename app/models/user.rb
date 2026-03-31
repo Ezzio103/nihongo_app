@@ -7,6 +7,8 @@ class User < ApplicationRecord
   has_many :user_api_keys, dependent: :destroy
   has_many :quiz_customizations, dependent: :destroy
   belongs_to :active_quiz_customization, class_name: 'QuizCustomization', optional: true
+  has_many :review_customizations, dependent: :destroy
+  belongs_to :active_review_customization, class_name: 'ReviewCustomization', optional: true
 
   validates :email, presence: true, uniqueness: true,
             format: { with: URI::MailTo::EMAIL_REGEXP }

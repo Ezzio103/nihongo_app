@@ -4,7 +4,7 @@ class WordListsController < ApplicationController
     :show, :edit, :update, :destroy,
     :import_excel, :export_excel,
     :flashcards, :quiz, :quiz_answer,
-    :practice_translation, :shuffle,
+    :practice_translation, :review_session, :shuffle,
     :batch_ai_action
   ]
 
@@ -290,6 +290,42 @@ class WordListsController < ApplicationController
     end
 
     # Không gọi AI ở server-side - JS sẽ gọi khi user bấm nút
+    respond_to do |format|
+      format.html
+      format.json { render json: { words: @words } }
+    end
+  end
+
+  # GET /word_lists/:id/review_session
+  def review_session
+    # Load all word fields for flexible extraction
+    @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note)
+
+    # Apply filters
+    if params[:q].present?
+      if params[:exclude_search] == "1"
+        @words = @words.search_word_not(params[:q])
+      else
+        @words = @words.search_word(params[:q])
+      end
+    end
+    @words = @words.by_star(params[:star]) if params[:star].present?
+    @words = @words.by_type(params[:word_type]) if params[:word_type].present?
+
+    # Sort
+    @words = apply_sort(@words)
+    @words = @words.load
+    @words = apply_range(@words)
+
+    if @words.empty?
+      redirect_to @word_list, alert: "No words available for review."
+      return
+    end
+
+    # Check if custom review is enabled
+    @custom_review_enabled = current_user.use_custom_review && current_user.active_review_customization.present?
+    @review_customization = current_user.active_review_customization if @custom_review_enabled
+
     respond_to do |format|
       format.html
       format.json { render json: { words: @words } }

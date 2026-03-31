@@ -26,6 +26,7 @@ Rails.application.routes.draw do
       get :quiz
       post :quiz_answer
       get :practice_translation
+      get :review_session
       post :shuffle
       post :batch_ai_action
     end
@@ -55,6 +56,16 @@ Rails.application.routes.draw do
 
   # Quiz customizations management
   resources :quiz_customizations do
+    member do
+      post :activate
+    end
+    collection do
+      post :deactivate
+    end
+  end
+
+  # Review customizations management
+  resources :review_customizations do
     member do
       post :activate
     end
