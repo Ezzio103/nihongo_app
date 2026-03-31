@@ -50,6 +50,9 @@
       <%= link_to practice_translation_word_list_path(@word_list, **filter_params), class: "btn btn-secondary btn-sm" do %>
         Luyện dịch
       <% end %>
+      <%= link_to review_session_word_list_path(@word_list, **filter_params), class: "btn btn-warning btn-sm" do %>
+        Ôn tập
+      <% end %>
       <button type="button" class="btn btn-outline-danger btn-sm" onclick="toggleBatchPanel()">
         Batch AI
       </button>

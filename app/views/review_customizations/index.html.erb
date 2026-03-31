@@ -1,0 +1,118 @@
+<% content_for(:title, "Tùy chỉnh ôn tập - Nihongo App") %>
+
+<div class="row justify-content-center">
+  <div class="col-md-10 col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2 class="fw-bold mb-0">Tùy chỉnh ôn tập</h2>
+      <%= link_to "← Cài đặt", edit_settings_path, class: "btn btn-outline-secondary btn-sm" %>
+    </div>
+
+    <p class="text-muted mb-4">
+      Tùy chỉnh cách hiển thị các cột trong trang ôn tập.
+      Bạn có thể trích xuất nội dung từ bất kỳ trường nào (từ, phiên âm, nghĩa, ghi chú) của từ vựng.
+    </p>
+
+    <!-- Active Customization Status -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <% if current_user.use_custom_review && current_user.active_review_customization %>
+          <div class="alert alert-success mb-0">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <strong>✅ Đang sử dụng:</strong> <%= current_user.active_review_customization.name %>
+              </div>
+              <%= button_to "Tắt tùy chỉnh", deactivate_review_customizations_path, method: :post,
+                  class: "btn btn-sm btn-outline-danger" %>
+            </div>
+          </div>
+        <% else %>
+          <div class="alert alert-secondary mb-0">
+            <strong>ℹ️ Chế độ mặc định:</strong> Hiển thị từ, phiên âm và nghĩa
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Existing Customizations -->
+    <% if @review_customizations.any? %>
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+          <h5 class="mb-0">📋 Các cấu hình của bạn</h5>
+        </div>
+        <div class="card-body p-0">
+          <% @review_customizations.each_with_index do |config, idx| %>
+            <div class="border-bottom p-3 <%= idx.even? ? 'bg-white' : 'bg-light' %>">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                  <h6 class="mb-2">
+                    <%= config.name %>
+                    <% if current_user.active_review_customization_id == config.id %>
+                      <span class="badge bg-success ms-2">Đang dùng</span>
+                    <% end %>
+                  </h6>
+                  <small class="text-muted">
+                    Số cột: <%= config.column_count %>
+                  </small>
+                </div>
+                <div class="d-flex gap-1 ms-2">
+                  <% if current_user.active_review_customization_id != config.id %>
+                    <%= button_to "Kích hoạt", activate_review_customization_path(config), method: :post,
+                        class: "btn btn-sm btn-outline-success" %>
+                  <% end %>
+                  <%= link_to "Sửa", edit_review_customization_path(config), class: "btn btn-sm btn-outline-primary" %>
+                  <%= button_to "Xóa", review_customization_path(config), method: :delete,
+                      class: "btn btn-sm btn-outline-danger",
+                      data: { turbo_confirm: "Bạn có chắc muốn xóa cấu hình '#{config.name}'?" } %>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
+    <!-- Create New Button -->
+    <div class="text-center">
+      <%= link_to "➕ Tạo cấu hình mới", new_review_customization_path, class: "btn btn-primary btn-lg" %>
+    </div>
+
+    <!-- Help Section -->
+    <div class="card border-0 shadow-sm mt-4">
+      <div class="card-header bg-info text-white">
+        <h5 class="mb-0">💡 Hướng dẫn sử dụng</h5>
+      </div>
+      <div class="card-body">
+        <h6>Cách hoạt động:</h6>
+        <ul class="mb-3">
+          <li>Chọn số lượng cột bạn muốn hiển thị trong trang ôn tập (1-10 cột)</li>
+          <li>Mỗi cột có thể được tùy chỉnh với các quy tắc trích xuất</li>
+          <li>Mỗi quy tắc trích xuất gồm: <strong>Trường dữ liệu</strong>, <strong>Ký tự đánh dấu</strong>, <strong>Thứ tự</strong>, và <strong>Bao gồm ký tự</strong></li>
+          <li><strong>Trường dữ liệu:</strong> Chọn trường để trích xuất (từ, phiên âm, nghĩa, hoặc ghi chú)</li>
+          <li><strong>Ký tự đánh dấu:</strong> Ký tự hoặc cụm từ để tìm (VD: 🇻🇳, ⭐, "Ví dụ:"). Để trống để lấy toàn bộ nội dung</li>
+          <li><strong>Thứ tự:</strong> Dòng thứ mấy chứa ký tự đó (1, 2, 3...). Để 0 để lấy tất cả</li>
+          <li><strong>Bao gồm ký tự:</strong> Chọn có giữ lại ký tự đánh dấu trong kết quả hay không</li>
+          <li>Có thể thêm nhiều quy tắc cho mỗi cột</li>
+          <li>Kết quả từ nhiều quy tắc sẽ được xuống dòng riêng biệt</li>
+          <li>Có thể cấu hình phím tắt (1-9) để ẩn/hiện từng cột khi ôn tập</li>
+        </ul>
+
+        <h6>Ví dụ:</h6>
+        <p class="mb-2">Giả sử ghi chú của từ có nội dung:</p>
+        <pre class="bg-light p-2 border rounded small">食べる
+🇻🇳 Ăn
+🇻🇳 Thức ăn
+⭐ Động từ nhóm 2
+Ví dụ: ご飯を食べる</pre>
+        <p class="mb-2">Quy tắc trích xuất cho cột 1:</p>
+        <ul class="mb-3">
+          <li>Trường: "Từ", Ký tự: (trống), Thứ tự: 0 → Kết quả: "食べる"</li>
+        </ul>
+        <p class="mb-2">Quy tắc trích xuất cho cột 2:</p>
+        <ul class="mb-3">
+          <li>Trường: "Ghi chú", Ký tự: "🇻🇳", Thứ tự: 0, Bao gồm: không → Kết quả: "Ăn\nThức ăn"</li>
+        </ul>
+        <p class="mb-0"><small class="text-muted">💡 Mẹo: Sử dụng emoji hoặc ký tự đặc biệt làm ký tự đánh dấu để dễ tìm kiếm và phân biệt!</small></p>
+      </div>
+    </div>
+  </div>
+</div>
