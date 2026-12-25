@@ -14,7 +14,19 @@ let aiCurrentMeaning = null;
 let aiCurrentWordId = null;
 let aiCurrentWordListId = null;
 
-function openAiChat(word, phonetic, meaning, wordId, wordListId) {
+let chatRequest;
+let chatArea;
+
+function openAiChat(word, phonetic, meaning, wordId, wordListId, reset = false) {
+  const area = document.getElementById('aiChatMessages');
+  if (!reset && area === chatArea && aiCurrentWordId === (wordId || null) && aiCurrentWord === (word || null)) return;
+  chatRequest?.abort();
+  chatRequest = null;
+  lastEvaluation = null;
+  chatArea = area;
+  setChatBusy(false);
+  document.getElementById('aiChatInput').value = '';
+  document.getElementById('aiNoteEditorArea')?.classList.add('d-none');
   aiChatHistory = [];
   aiCurrentWord = word || null;
   aiCurrentPhonetic = phonetic || '';
@@ -43,125 +55,82 @@ function openAiChatGeneral() {
   openAiChat(null, '', '', null, null);
 }
 
-async function sendAiMessage(message) {
-  if (!message || message.trim() === '') return;
-
-  const messagesArea = document.getElementById('aiChatMessages');
-  // Clear initial placeholder
-  if (messagesArea.querySelector('.text-center.text-muted')) {
-    messagesArea.innerHTML = '';
-  }
-
-  // Add user message
-  appendUserMessage(message);
-  aiChatHistory.push({ role: 'user', content: message });
-
-  // Show loading
-  appendLoading();
-
-  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-
-  try {
-    const response = await fetch('/ai/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken,
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        messages: aiChatHistory,
-        context_word: aiCurrentWord,
-        message: message
-      })
-    });
-
-    const data = await response.json();
-    removeLoading();
-
-    if (data.success && data.response) {
-      appendAiMessage(data.response);
-      aiChatHistory.push({ role: 'assistant', content: data.response });
-    } else {
-      appendAiMessage(data.error || 'C\u00F3 l\u1ED7i x\u1EA3y ra. Vui l\u00F2ng th\u1EED l\u1EA1i.');
-    }
-  } catch (error) {
-    removeLoading();
-    appendAiMessage('L\u1ED7i k\u1EBFt n\u1ED1i. Vui l\u00F2ng th\u1EED l\u1EA1i.');
-  }
+function setChatBusy(busy) {
+  document.querySelectorAll('#aiChatSendBtn, #aiQuickActions button').forEach(button => button.disabled = busy);
 }
 
-async function quickAiAction(actionType) {
-  let message = '';
-  const word = aiCurrentWord || '';
-  const meaning = aiCurrentMeaning || '';
-
-  switch (actionType) {
-    case 'explain':
-      message = `Gi\u1EA3i th\u00EDch t\u1EEB\u300C${word}\u300D${meaning ? '(' + meaning + ')' : ''}`;
-      // Use dedicated endpoint
-      await callAiEndpoint('/ai/explain', { word: word, phonetic: aiCurrentPhonetic, meaning: meaning });
-      return;
-    case 'example':
-      message = `Cho v\u00ED d\u1EE5 v\u1EDBi t\u1EEB\u300C${word}\u300D`;
-      await callAiEndpoint('/ai/examples', { word: word, phonetic: aiCurrentPhonetic, meaning: meaning });
-      return;
-    case 'sample_note':
-      message = `L\u1EA5y note m\u1EABu cho t\u1EEB\u300C${word}\u300D`;
-      await callAiEndpoint('/ai/template_note', { word: word, phonetic: aiCurrentPhonetic, meaning: meaning });
-      return;
-    case 'practice':
-      message = `Cho c\u00E2u luy\u1EC7n d\u1ECBch v\u1EDBi t\u1EEB\u300C${word}\u300D`;
-      await callAiEndpoint('/ai/translation_sentence', { word: word, phonetic: aiCurrentPhonetic, meaning: meaning });
-      return;
-    case 'free':
-      document.getElementById('aiChatInput').focus();
-      return;
-    default:
-      message = actionType;
-  }
-
-  sendAiMessage(message);
+function sendAiMessage(message) {
+  if (!message.trim() || chatRequest) return;
+  return callAiEndpoint('/ai/chat', {
+    messages: [...aiChatHistory.slice(-18), { role: 'user', content: message }],
+    context_word: [aiCurrentWord, aiCurrentPhonetic, aiCurrentMeaning].filter(Boolean).join(' · ')
+  }, message);
 }
 
-async function callAiEndpoint(url, params) {
-  const messagesArea = document.getElementById('aiChatMessages');
-  if (messagesArea.querySelector('.text-center.text-muted')) {
-    messagesArea.innerHTML = '';
+function quickAiAction(actionType) {
+  if (actionType === 'free') return document.getElementById('aiChatInput').focus();
+  const actions = {
+    explain: ['explain', 'Giải thích'],
+    example: ['examples', 'Cho ví dụ với'],
+    sample_note: ['template_note', 'Viết ghi chú cho'],
+    practice: ['translation_sentence', 'Tạo một câu tiếng Việt để luyện dịch với']
+  };
+  const [endpoint, label] = actions[actionType];
+  if (aiChatHistory.length && ['example', 'explain'].includes(actionType)) {
+    return sendAiMessage(label + ' nội dung vừa trao đổi' + (aiCurrentWord ? ' về「' + aiCurrentWord + '」' : ''));
   }
+  if (!aiCurrentWord) {
+    const input = document.getElementById('aiChatInput');
+    input.value = label + ' ';
+    input.focus();
+    return;
+  }
+  return callAiEndpoint('/ai/' + endpoint, {
+    word: aiCurrentWord, phonetic: aiCurrentPhonetic, meaning: aiCurrentMeaning
+  }, label + '「' + aiCurrentWord + '」');
+}
 
-  const displayMessage = Object.entries(params).filter(([k,v]) => v).map(([k,v]) => `${k}: ${v}`).join(', ');
+async function callAiEndpoint(url, params, displayMessage) {
+  if (chatRequest) return;
+  const request = new AbortController();
+  chatRequest = request;
+  setChatBusy(true);
+  chatArea.querySelector('.text-center.text-muted')?.remove();
   appendUserMessage(displayMessage);
   appendLoading();
-
-  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
   try {
     const response = await fetch(url, {
       method: 'POST',
+      signal: request.signal,
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken,
+        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
         'Accept': 'application/json'
       },
       body: JSON.stringify(params)
     });
-
     const data = await response.json();
-    removeLoading();
-
+    if (request !== chatRequest || !chatArea.isConnected) return;
     if (data.success && data.response) {
       appendAiMessage(data.response);
-      aiChatHistory.push({ role: 'user', content: displayMessage });
-      aiChatHistory.push({ role: 'assistant', content: data.response });
+      aiChatHistory.push({ role: 'user', content: displayMessage }, { role: 'assistant', content: data.response });
+      aiChatHistory = aiChatHistory.slice(-18);
     } else {
-      appendAiMessage(data.error || 'C\u00F3 l\u1ED7i x\u1EA3y ra.');
+      appendAiMessage(data.error || 'Không có phản hồi. Vui lòng thử lại.');
     }
   } catch (error) {
-    removeLoading();
-    appendAiMessage('L\u1ED7i k\u1EBFt n\u1ED1i. Vui l\u00F2ng th\u1EED l\u1EA1i.');
+    if (request === chatRequest && chatArea.isConnected) appendAiMessage('Lỗi kết nối. Vui lòng thử lại.');
+  } finally {
+    if (request === chatRequest) {
+      chatRequest = null;
+      removeLoading();
+      setChatBusy(false);
+    }
   }
 }
+
+window.resetAiChat = () => openAiChat(aiCurrentWord, aiCurrentPhonetic, aiCurrentMeaning, aiCurrentWordId, aiCurrentWordListId, true);
 
 function appendUserMessage(text) {
   const messagesArea = document.getElementById('aiChatMessages');
@@ -234,14 +203,6 @@ async function saveAiToNote() {
   if (wordId && wordListId) {
     // Save to word note (append)
     try {
-      // First get current note
-      const getResponse = await fetch(`/word_lists/${wordListId}/words/${wordId}.json`, {
-        headers: { 'Accept': 'application/json' }
-      });
-      const wordData = await getResponse.json();
-      const currentNote = wordData.note || '';
-      const newNote = currentNote ? currentNote + '\n\n---\n\n' + textToSave : textToSave;
-
       const response = await fetch(`/word_lists/${wordListId}/words/${wordId}/update_note`, {
         method: 'PATCH',
         headers: {
@@ -249,7 +210,7 @@ async function saveAiToNote() {
           'X-CSRF-Token': csrfToken,
           'Accept': 'application/json'
         },
-        body: JSON.stringify({ note: newNote })
+        body: JSON.stringify({ append: textToSave })
       });
 
       const data = await response.json();
@@ -308,7 +269,7 @@ function markSavedMessages(checkboxes) {
 }
 
 // Custom AI prompt action
-async function customAiAction(promptId) {
+async function customAiAction(promptId, label) {
   const word = aiCurrentWord || '';
   const phonetic = aiCurrentPhonetic || '';
   const meaning = aiCurrentMeaning || '';
@@ -318,7 +279,7 @@ async function customAiAction(promptId) {
     word: word,
     phonetic: phonetic,
     meaning: meaning
-  });
+  }, label || "Yêu cầu tùy chỉnh");
 }
 
 // Close modal then navigate (avoid aria-hidden focus trap)
@@ -613,50 +574,31 @@ function checkQuizAnswer(selectedId, btnElement) {
   if (nextBtn) nextBtn.classList.remove('d-none');
 }
 
-// ====== TRANSLATION PRACTICE ======
-async function submitTranslation() {
-  const userTranslation = document.getElementById('translationInput').value.trim();
-  if (!userTranslation) return;
-
-  const word = document.getElementById('practiceWord').dataset.word;
-  const meaning = document.getElementById('practiceWord').dataset.meaning;
-  const sentence = document.getElementById('practiceSentence').textContent;
-
-  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-  const resultDiv = document.getElementById('translationResult');
-  resultDiv.innerHTML = '<div class="spinner-border spinner-border-sm text-primary me-2"></div>\u0110ang \u0111\u00E1nh gi\u00E1...';
-  resultDiv.classList.remove('d-none');
-
-  try {
-    const response = await fetch('/ai/evaluate_translation', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken,
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        word: word,
-        vietnamese_sentence: sentence,
-        user_translation: userTranslation,
-        meaning: meaning
-      })
-    });
-
-    const data = await response.json();
-    if (data.success && data.response) {
-      resultDiv.innerHTML = `<div class="card border-success"><div class="card-body"><pre style="white-space: pre-wrap; font-family: inherit;">${escapeHtml(data.response)}</pre><button class="btn btn-sm btn-outline-success mt-2" onclick="saveTranslationResult()">L\u01B0u v\u00E0o Note</button></div></div>`;
-    } else {
-      resultDiv.innerHTML = `<div class="alert alert-danger">${data.error || 'C\u00F3 l\u1ED7i x\u1EA3y ra.'}</div>`;
-    }
-  } catch (error) {
-    resultDiv.innerHTML = '<div class="alert alert-danger">L\u1ED7i k\u1EBFt n\u1ED1i.</div>';
-  }
-}
+// Keep follow-ups tied to the specific translation that was graded.
+let lastEvaluation;
+window.openTranslationChat = (word, listId, evaluation) => {
+  const sameChat = lastEvaluation === evaluation && chatArea === document.getElementById('aiChatMessages') && aiCurrentWordId === word.id;
+  openAiChat(word.word, word.phonetic, word.meaning, word.id, listId, !sameChat);
+  if (sameChat) return;
+  lastEvaluation = evaluation;
+  const question = `Câu gốc: ${evaluation.sentence}\nBản dịch của tôi: ${evaluation.draft}`;
+  chatArea.replaceChildren();
+  appendUserMessage(question);
+  appendAiMessage(evaluation.feedback);
+  aiChatHistory = [{ role: 'user', content: question }, { role: 'assistant', content: evaluation.feedback }];
+};
 
 // ====== EVENT LISTENERS ======
 // Dùng turbo:load thay DOMContentLoaded vì Turbo thay thế body khi navigate
 // turbo:load fire cả lần đầu VÀ mỗi lần Turbo navigation
+document.addEventListener('turbo:before-cache', () => {
+  chatRequest?.abort();
+  chatRequest = null;
+  chatArea = null;
+  aiChatHistory = [];
+  document.getElementById('aiChatMessages')?.replaceChildren();
+});
+
 document.addEventListener('turbo:load', () => {
   // AI Chat send button
   const aiInput = document.getElementById('aiChatInput');
@@ -670,7 +612,7 @@ document.addEventListener('turbo:load', () => {
       if (e.key === 'Enter' && !e.shiftKey && !isComposing && !e.isComposing) {
         e.preventDefault();
         const message = aiInput.value.trim();
-        if (message) {
+        if (message && !chatRequest) {
           sendAiMessage(message);
           aiInput.value = '';
           aiInput.style.height = 'auto';
@@ -718,7 +660,6 @@ window.nextCard = nextCard;
 window.prevCard = prevCard;
 window.saveFlashcardNote = saveFlashcardNote;
 window.checkQuizAnswer ||= checkQuizAnswer;
-window.submitTranslation = submitTranslation;
 window.updateSaveButton = updateSaveButton;
 window.openGeminiChat = openAiChat;
 window.customAiAction = customAiAction;

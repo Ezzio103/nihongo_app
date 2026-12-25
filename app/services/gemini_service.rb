@@ -1,7 +1,8 @@
 # Gemini AI Service với failover 3 API keys
 # Đã tối ưu: không memoize api_keys để tránh cache rỗng, tăng timeout, xử lý lỗi tốt hơn
 class GeminiService
-  API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent"
+  MODEL = ENV["GEMINI_MODEL"].presence || "gemini-3.5-flash-lite"
+  API_URL = "https://generativelanguage.googleapis.com/v1beta/models/#{MODEL}:generateContent"
 
   class << self
     # Không memoize - luôn đọc fresh từ ENV để tránh cache rỗng khi boot
@@ -10,7 +11,7 @@ class GeminiService
         ENV["GEMINI_API_KEY_1"],
         ENV["GEMINI_API_KEY_2"],
         ENV["GEMINI_API_KEY_3"]
-      ].compact
+      ].compact_blank
     end
 
     # Lấy user API keys nếu có
@@ -58,6 +59,8 @@ class GeminiService
           return result
         elsif result[:rate_limited]
           Rails.logger.warn "[GeminiService] Key #{current_key_index + 1} bị rate limit, chuyển key..."
+
+          return result if attempts + 1 >= max_attempts
 
           # Exponential backoff: chờ trước khi thử key tiếp theo
           # Delay: 1s, 2s, 4s, 8s, ... (tối đa 30s)
@@ -133,36 +136,25 @@ class GeminiService
     private
 
     def make_request(api_key, prompt)
-      url = "#{API_URL}?key=#{api_key}"
-
-      body = {
-        contents: [
-          {
-            parts: [
-              { text: prompt }
-            ]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 4096
-        }
-      }
-
-      Rails.logger.info "[GeminiService] Gọi API với key ...#{api_key[-6..]}"
-
+      payload = prompt.is_a?(Hash) ? prompt : { contents: [ { role: "user", parts: [ { text: prompt } ] } ] }
+      body = payload.merge(generationConfig: { maxOutputTokens: 4096 })
       response = HTTParty.post(
-        url,
+        API_URL,
         body: body.to_json,
-        headers: { "Content-Type" => "application/json" },
-        timeout: 60
+        headers: { "Content-Type" => "application/json", "x-goog-api-key" => api_key },
+        timeout: 20
       )
 
       if response.success?
-        text = response.dig("candidates", 0, "content", "parts", 0, "text")
-        { success: true, content: text || "Không có phản hồi từ AI." }
+        parts = response.dig("candidates", 0, "content", "parts") || []
+        text = parts.filter_map { |part| part["text"] unless part["thought"] }.join.strip
+        return { success: false, error: "Gemini không trả về nội dung. Hãy thử diễn đạt lại." } if text.empty?
+
+        { success: true, content: text }
       elsif response.code == 429
         { success: false, rate_limited: true, error: "API key bị giới hạn (429)" }
+      elsif response.code == 400 && response.dig("error", "message").to_s.match?(/api key not valid|invalid api key/i)
+        { success: false, rate_limited: true, error: "API key không hợp lệ." }
       elsif response.code == 403
         { success: false, rate_limited: true, error: "API key bị từ chối (403)" }
       else

@@ -64,14 +64,21 @@
               <textarea class="form-control" rows="3" id="translationInput"
                         placeholder="Nhập bản dịch tiếng Nhật của bạn..."></textarea>
             </div>
-            <button type="button" class="btn btn-success" onclick="submitTranslation()">
+            <button type="button" class="btn btn-success" id="gradeTranslation" disabled onclick="submitTranslation()">
               Gửi bản dịch
             </button>
           </div>
         </div>
 
         <!-- AI Evaluation Result -->
-        <div class="d-none" id="translationResult"></div>
+        <div class="d-none card border-success p-3" id="translationResult" role="status">
+          <div style="white-space: pre-wrap" id="translationFeedback"></div>
+          <div class="mt-2 d-none" id="feedbackActions">
+            <button class="btn btn-sm btn-outline-success" id="saveFeedback" onclick="saveTranslationResult()">Lưu vào Note</button>
+            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#aiChatModal"
+                    onclick="openTranslationChat(practiceWords[practiceIndex], <%= @word_list.id %>, evaluation)">Hỏi thêm</button>
+          </div>
+        </div>
 
         <!-- Navigation -->
         <div class="d-flex justify-content-center gap-3 mt-3">
@@ -87,6 +94,7 @@
       <script>
         let practiceWords = [];
         let practiceIndex = 0;
+        const practiceAttempts = new Map();
 
         function initPractice() {
           progress = window.studyProgress(<%= raw json_escape(@words.to_json) %>);
@@ -94,18 +102,97 @@
           practiceWords = progress.words;
           practiceIndex = progress.index;
           showPracticeWord(progress.state);
-          document.getElementById('translationInput').addEventListener('input', savePractice);
-        }
-
-        let progress;
-        function savePractice() {
-          progress.save(practiceIndex, {
-            sentence: document.getElementById('practiceSentence').textContent,
-            draft: document.getElementById('translationInput').value
+          document.getElementById('translationInput').addEventListener('input', () => {
+            evaluation = null;
+            grading?.abort();
+            grading = null;
+            showFeedback();
+            savePractice();
           });
         }
 
-        function showPracticeWord({ sentence = "", draft = "" } = {}) {
+        let progress, evaluation, grading, sentenceRequest;
+
+        function showFeedback(message = '') {
+          const text = evaluation?.feedback || message;
+          document.getElementById('translationFeedback').textContent = text;
+          document.getElementById('translationResult').classList.toggle('d-none', !text);
+          document.getElementById('feedbackActions').classList.toggle('d-none', !evaluation);
+          const button = document.getElementById('saveFeedback');
+          button.disabled = !!evaluation?.saved;
+          button.textContent = evaluation?.saved ? 'Đã lưu' : 'Lưu vào Note';
+        }
+
+        async function submitTranslation() {
+          const word = practiceWords[practiceIndex];
+          const draft = document.getElementById('translationInput').value.trim();
+          const sentence = document.getElementById('practiceSentence').textContent;
+          if (!sentence || !draft || grading) return;
+          const request = new AbortController();
+          grading = request;
+          evaluation = null;
+          showFeedback('Đang chấm bản dịch…');
+          savePractice();
+          try {
+            const response = await fetch('/ai/evaluate_translation', {
+              method: 'POST', signal: request.signal,
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+              body: JSON.stringify({ word: word.word, meaning: word.meaning, vietnamese_sentence: sentence, user_translation: draft })
+            });
+            const data = await response.json();
+            if (grading !== request) return;
+            if (data.success && data.response) evaluation = { sentence, draft, feedback: data.response };
+            showFeedback(data.error || 'Không nhận được nhận xét. Hãy thử lại.');
+          } catch {
+            if (grading === request) showFeedback('Lỗi kết nối. Hãy thử lại.');
+          } finally {
+            if (grading === request) {
+              grading = null;
+              savePractice();
+            }
+          }
+        }
+
+        async function saveTranslationResult() {
+          const result = evaluation;
+          if (!result || result.saved) return;
+          const word = practiceWords[practiceIndex];
+          const button = document.getElementById('saveFeedback');
+          button.disabled = true;
+          try {
+            const response = await fetch(`/word_lists/<%= @word_list.id %>/words/${word.id}/update_note.json`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+              body: JSON.stringify({ append: [result.sentence, result.draft, result.feedback].join('\n') })
+            });
+            if (!(await response.json()).success) throw new Error();
+            if (evaluation !== result) return;
+            result.saved = true;
+            showFeedback();
+            savePractice();
+          } catch {
+            if (evaluation === result) {
+              button.disabled = false;
+              alert('Không lưu được ghi chú. Hãy thử lại.');
+            }
+          }
+        }
+
+        function savePractice() {
+          const draft = document.getElementById('translationInput').value;
+          const sentence = document.getElementById('practiceSentence').textContent;
+          document.getElementById('gradeTranslation').disabled = !!grading || !sentence || !draft.trim();
+          const attempt = { sentence, draft, evaluation };
+          practiceAttempts.set(practiceIndex, attempt);
+          progress.save(practiceIndex, attempt);
+        }
+
+        function showPracticeWord({ sentence = "", draft = "", evaluation: saved } = {}) {
+          grading?.abort();
+          sentenceRequest?.abort();
+          grading = null;
+          evaluation = saved;
+          showFeedback();
           if (practiceWords.length === 0) return;
           const word = practiceWords[practiceIndex];
 
@@ -123,14 +210,13 @@
           document.getElementById('practiceSentence').classList.toggle('d-none', !sentence);
           document.getElementById('translationInput').value = draft;
           savePractice();
-          document.getElementById('translationResult').classList.add('d-none');
           document.getElementById('practiceLoading').classList.add('d-none');
         }
 
         function nextPracticeWord() {
           if (practiceIndex < practiceWords.length - 1) {
             practiceIndex++;
-            showPracticeWord();
+            showPracticeWord(practiceAttempts.get(practiceIndex));
           } else {
             progress.finish();
           }
@@ -139,13 +225,15 @@
         function prevPracticeWord() {
           if (practiceIndex > 0) {
             practiceIndex--;
-            showPracticeWord();
+            showPracticeWord(practiceAttempts.get(practiceIndex));
           }
         }
 
         async function getTranslationSentence() {
           const word = practiceWords[practiceIndex];
           if (!word) return;
+          const request = new AbortController();
+          sentenceRequest = request;
 
           document.getElementById('practiceSentenceArea').classList.add('d-none');
           document.getElementById('practiceLoading').classList.remove('d-none');
@@ -154,7 +242,7 @@
 
           try {
             const response = await fetch('/ai/translation_sentence', {
-              method: 'POST',
+              method: 'POST', signal: request.signal,
               headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-Token': csrfToken,
@@ -168,7 +256,7 @@
             });
 
             const data = await response.json();
-            if (practiceWords[practiceIndex] !== word) return;
+            if (request.signal.aborted) return;
             document.getElementById('practiceLoading').classList.add('d-none');
 
             if (data.success && data.response) {
@@ -180,11 +268,18 @@
               alert(data.error || 'Có lỗi xảy ra khi lấy câu mẫu.');
             }
           } catch (error) {
+            if (request.signal.aborted) return;
             document.getElementById('practiceLoading').classList.add('d-none');
             document.getElementById('practiceSentenceArea').classList.remove('d-none');
             alert('Lỗi kết nối. Vui lòng thử lại.');
           }
         }
+
+        document.addEventListener('turbo:before-render', () => {
+          sentenceRequest?.abort();
+          grading?.abort();
+          grading = null;
+        }, { once: true });
 
         // Gọi trực tiếp - Turbo navigation không fire DOMContentLoaded
         // Wait for application.js module to load

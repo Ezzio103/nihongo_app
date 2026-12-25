@@ -21,6 +21,7 @@
     <% else %>
       <!-- Quiz Container -->
       <div id="quizContainer">
+        <div id="quizActive">
         <!-- Progress -->
         <div class="d-flex justify-content-between align-items-center mb-3">
           <span class="badge bg-secondary fs-6" id="quizProgress">Câu 1 / <%= @words.size %></span>
@@ -87,6 +88,8 @@
                   onclick="openAiChatForQuiz()">
             Hỏi Gemini
           </button>
+        </div>
+
         </div>
 
         <!-- Quiz Complete -->
@@ -245,7 +248,7 @@
 
           clearInterval(timerInterval);
           timerInterval = setInterval(() => {
-            if (!isPaused && !document.hidden) {
+            if (!isPaused && !document.hidden && !document.querySelector('.modal.show')) {
               timeRemaining--;
               updateTimerDisplay();
 
@@ -334,7 +337,15 @@
           if (selectedId === window.quizCorrectId) quizCorrect++;
           document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
           // Commit the answer immediately, even while the explanation is visible.
-          progress.save(quizIndex + 1, { correct: quizCorrect, total: quizTotal });
+          const score = { correct: quizCorrect, total: quizTotal };
+          progress.save(quizIndex + 1, score);
+          if (quizIndex + 1 === quizWords.length) {
+            // The resumable lesson is finished. A reload in this tab should still show the score.
+            try {
+              sessionStorage.setItem(resultKey, JSON.stringify({ ...score, ids: quizWords.map(w => w.id) }));
+              history.replaceState(history.state, '', '#result');
+            } catch { /* Storage can be disabled. */ }
+          }
 
           const buttons = document.querySelectorAll('.quiz-option');
           buttons.forEach(btn => {
@@ -380,7 +391,7 @@
 
               // Start countdown interval immediately
               countdownInterval = setInterval(() => {
-                if (!isPaused && !document.hidden) {
+                if (!isPaused && !document.hidden && !document.querySelector('.modal.show')) {
                   countdown--;
                   if (countdown > 0) {
                     nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
@@ -402,13 +413,30 @@
           }
         }
 
+        const resultKey = document.getElementById('studyStatus').dataset.key + ':result';
         let progress;
         let currentOptions;
         let currentDirection;
 
         function initQuiz(restart = false) {
           if (!restart) {
-            progress = window.studyProgress(<%= raw json_escape(@words.to_json) %>);
+            const words = <%= raw json_escape(@words.to_json) %>;
+            if (location.hash === '#result') {
+              try {
+                const result = JSON.parse(sessionStorage.getItem(resultKey));
+                if (result?.total && Array.isArray(result.ids)) {
+                  const byId = new Map(words.map(w => [w.id, w]));
+                  quizWords = result.ids.map(id => byId.get(id)).filter(Boolean);
+                  quizTotal = result.total;
+                  quizCorrect = result.correct;
+                  quizIndex = quizWords.length;
+                  questionAnswered = true;
+                  showQuizComplete();
+                  return;
+                }
+              } catch { /* Fall back to the active lesson. */ }
+            }
+            progress = window.studyProgress(words);
             if (!progress) return;
           }
           const resume = progress.resumed && !restart;
@@ -419,7 +447,7 @@
           quizTotal = state.total || 0;
           document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
           document.getElementById('quizComplete').classList.add('d-none');
-          document.getElementById('quizAnswers').classList.remove('d-none');
+          document.getElementById('quizActive').classList.remove('d-none');
           loadQuizQuestion(state);
         }
 
@@ -501,6 +529,7 @@
         }
 
         function loadNextQuizQuestion() {
+          if (!questionAnswered || quizIndex >= quizWords.length) return;
           quizIndex++;
           loadQuizQuestion();
         }
@@ -525,13 +554,23 @@
           const percent = quizTotal > 0 ? Math.round((quizCorrect / quizTotal) * 100) : 0;
           document.getElementById('quizFinalDetail').textContent = `Tỷ lệ đúng: ${percent}%`;
           // Hide question area
-          document.getElementById('quizAnswers').classList.add('d-none');
+          document.getElementById('quizActive').classList.add('d-none');
           document.getElementById('quizNextBtn').classList.add('d-none');
           document.getElementById('quizProgressBar').style.width = '100%';
         }
 
         function restartQuiz() {
           stopTimer();
+          if (!progress) {
+            if (quizWords.length < 4) {
+              location.replace(document.getElementById('studyStatus').dataset.back);
+              return;
+            }
+            history.replaceState(history.state, '', '?new_session=1');
+            progress = window.studyProgress(quizWords);
+            if (!progress) return;
+          }
+          history.replaceState(history.state, '', location.pathname);
           initQuiz(true);
         }
 
@@ -543,6 +582,9 @@
 
         // Keyboard shortcuts for quiz answers
         function handleKeyPress(event) {
+          if (event.defaultPrevented || event.isComposing || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+              event.target.closest?.('input, textarea, select, [contenteditable], .modal') || document.querySelector('.modal.show')) return;
+
           // Handle 'p' key for pause/play toggle
           if (event.key === 'p' || event.key === 'P') {
             if (timerEnabled) {
@@ -556,6 +598,7 @@
             const nextBtn = document.getElementById('quizNextBtn');
             // Only proceed if button is visible (not hidden with d-none)
             if (nextBtn && !nextBtn.classList.contains('d-none')) {
+              event.preventDefault();
               nextBtn.click();
               return;
             }

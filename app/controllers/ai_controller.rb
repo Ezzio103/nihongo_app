@@ -3,19 +3,22 @@ class AiController < ApplicationController
 
   # POST /ai/chat
   def chat
-    messages = params[:messages] || []
-    context_word = params[:context_word]
+    messages = params[:messages]
+    if messages.blank? && params[:message].present?
+      messages = [ { role: "user", content: params[:message] } ]
+    end
 
-    if messages.blank? && params[:message].blank?
+    unless messages.is_a?(Array) && messages.last.respond_to?(:key?) &&
+           messages.last[:role] == "user" && messages.last[:content].is_a?(String) && messages.last[:content].present?
       render json: { success: false, error: "Tin nhắn không được để trống." }, status: :unprocessable_entity
       return
     end
-
-    # Nếu gửi message đơn lẻ, chuyển thành mảng
-    if params[:message].present?
-      messages = [{ role: "user", content: params[:message] }]
+    if messages.last[:content].length > AiPrompts::MAX_CHAT_CONTEXT_CHARS
+      render json: { success: false, error: "Câu hỏi quá dài. Hãy chia thành các phần nhỏ hơn." }, status: :unprocessable_entity
+      return
     end
 
+    context_word = params[:context_word].to_s.strip.first(500)
     result = GeminiService.chat(messages, context_word, user_id: current_user.id)
     render json: { success: result[:success], response: result[:content], error: result[:error] }
   end

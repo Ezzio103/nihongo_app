@@ -102,7 +102,19 @@ class WordsController < ApplicationController
 
   # PATCH /word_lists/:word_list_id/words/:id/update_note
   def update_note
-    if @word.update(note: params[:note])
+    if params.key?(:append) && !(params[:append].is_a?(String) && params[:append].present?)
+      return render json: { success: false, errors: [ "Nội dung trống." ] }, status: :unprocessable_entity
+    end
+
+    updated = if params.key?(:append)
+      @word.with_lock do
+        @word.update(note: [ @word.note.presence, params[:append].to_s ].compact.join("\n\n---\n\n"))
+      end
+    else
+      @word.update(note: params[:note])
+    end
+
+    if updated
       respond_to do |format|
         format.html { redirect_to word_list_path(@word_list), notice: "Note updated." }
         format.json { render json: { success: true, note: @word.note } }

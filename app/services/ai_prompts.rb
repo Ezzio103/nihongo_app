@@ -72,7 +72,8 @@ module AiPrompts
       #{SYSTEM_RULE}
 
       Tạo MỘT câu tiếng Việt đơn giản sử dụng nghĩa của từ「#{word}」#{"(#{meaning})" if meaning.present?}
-      Câu phải tự nhiên, phù hợp giao tiếp hàng ngày, độ khó N3-N2.
+      Cách đọc: #{phonetic}. Chọn tình huống đời thường N3-N2 sao cho từ này là lựa chọn tự nhiên khi dịch sang tiếng Nhật.
+      Nêu rõ chủ thể và thời điểm nếu cần. Không chèn chữ Nhật, gợi ý hoặc lời dẫn.
       CHỈ cho câu tiếng Việt, KHÔNG cho đáp án.
     PROMPT
   end
@@ -87,7 +88,9 @@ module AiPrompts
       Bản dịch của người học: #{user_translation}
 
       Yêu cầu:
-      1. Nhận xét bản dịch: đúng/sai/thiếu gì
+      1. Đánh giá đúng nghĩa, ngữ pháp và độ tự nhiên. Chấp nhận các bản dịch tương đương.
+      Nếu không dùng từ đang học, phân biệt bản dịch đúng với việc chưa luyện đúng từ.
+      Chỉ rõ điểm cần sửa quan trọng nhất và giải thích ngắn bằng tiếng Việt.
       2. Dựa vào cách dịch của người học, hoàn thiện câu theo hướng họ đang dịch (nếu có thể)
       3. Cho câu dịch mẫu phù hợp nhất
 
@@ -114,49 +117,24 @@ module AiPrompts
     PROMPT
   end
 
-  # Prompt chat với ngữ cảnh (gửi kèm lịch sử)
+  # Retain complete user/model pairs before the latest question, newest first.
   def self.chat_with_history(messages, context_word = nil)
-    context = if context_word
-                "Ngữ cảnh: đang học từ「#{context_word}」.\n"
-              else
-                ""
-              end
+    instruction = SYSTEM_RULE.dup
+    instruction << "\nĐang học: #{context_word}." if context_word.present?
+    instruction << "\nDựa vào hội thoại trước để trả lời câu hỏi tiếp theo, kể cả khi người học hỏi tắt."
+    remaining = MAX_CHAT_CONTEXT_CHARS
+    turns = []
+    messages.last(MAX_CHAT_MESSAGES).reverse_each do |message|
+      break unless message.respond_to?(:key?)
+      role = turns.size.even? ? "user" : "assistant"
+      break unless message[:role] == role
+      text = message[:content]
+      break unless text.is_a?(String) && text.present? && text.size <= remaining
 
-    normalized_messages = Array(messages).map do |msg|
-      role = (msg[:role] || msg["role"]).to_s
-      content = (msg[:content] || msg["content"]).to_s
-      { role: role, content: content }
-    end.reject { |m| m[:content].blank? }
-
-    selected = []
-    used_chars = 0
-
-    normalized_messages.reverse_each do |msg|
-      break if selected.length >= MAX_CHAT_MESSAGES
-
-      role_text = msg[:role] == "user" ? "Người học" : "Trợ lý"
-      line = "#{role_text}: #{msg[:content]}"
-      line_size = line.length + 1
-      break if used_chars + line_size > MAX_CHAT_CONTEXT_CHARS
-
-      selected << line
-      used_chars += line_size
+      turns << { role: role == "user" ? "user" : "model", parts: [ { text: text } ] }
+      remaining -= text.size
     end
-
-    selected.reverse!
-    skipped_count = normalized_messages.length - selected.length
-    skipped_notice = skipped_count.positive? ? "(Đã lược bớt #{skipped_count} tin nhắn cũ để giữ ngữ cảnh mới nhất.)\n" : ""
-    formatted_messages = selected.join("\n")
-
-    <<~PROMPT
-      #{SYSTEM_RULE}
-
-      #{context}
-      Lịch sử hội thoại:
-      #{skipped_notice}
-      #{formatted_messages}
-
-      Hãy trả lời câu hỏi mới nhất của người học.
-    PROMPT
+    turns.pop if turns.size.even?
+    { systemInstruction: { parts: [ { text: instruction } ] }, contents: turns.reverse }
   end
 end

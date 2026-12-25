@@ -7,14 +7,14 @@ class GeminiSandboxController < ApplicationController
     @error = nil
     @http_status = nil
     @api_key = ""
-    @model = "gemini-3-flash-preview"
+    @model = GeminiService::MODEL
     @debug_info = nil
   end
 
   def run
     @prompt = params[:prompt].to_s.strip
     @api_key = params[:api_key].to_s.strip
-    @model = params[:model].to_s.strip.presence || "gemini-3-flash-preview"
+    @model = params[:model].to_s.strip.presence || GeminiService::MODEL
     @debug_info = nil
 
     if @prompt.blank?
@@ -32,7 +32,7 @@ class GeminiSandboxController < ApplicationController
     end
 
     begin
-      url = "#{API_BASE_URL}/#{@model}:generateContent?key=#{@api_key}"
+      url = "#{API_BASE_URL}/#{@model}:generateContent"
       body = {
         contents: [
           {
@@ -42,18 +42,16 @@ class GeminiSandboxController < ApplicationController
           }
         ],
         generationConfig: {
-          temperature: 0.7,
           maxOutputTokens: 4096
         }
       }
 
-      key_tail = @api_key.length >= 6 ? @api_key[-6..] : @api_key
-      Rails.logger.info("[GeminiSandbox] START request_id=#{request.request_id} model=#{@model} key_tail=#{key_tail} prompt_length=#{@prompt.length}")
+      Rails.logger.info("[GeminiSandbox] START request_id=#{request.request_id} model=#{@model} prompt_length=#{@prompt.length}")
 
       response = HTTParty.post(
         url,
         body: body.to_json,
-        headers: { "Content-Type" => "application/json" },
+        headers: { "Content-Type" => "application/json", "x-goog-api-key" => @api_key },
         timeout: 60
       )
 
@@ -62,13 +60,12 @@ class GeminiSandboxController < ApplicationController
       @debug_info = {
         request_id: request.request_id,
         model: @model,
-        key_tail: key_tail,
         prompt_length: @prompt.length,
         http_status: response.code,
         response: raw_response
       }
 
-      Rails.logger.info("[GeminiSandbox] END request_id=#{request.request_id} status=#{response.code} body=#{raw_response.to_json}")
+      Rails.logger.info("[GeminiSandbox] END request_id=#{request.request_id} status=#{response.code}")
 
       if response.success?
         @result = response.dig("candidates", 0, "content", "parts", 0, "text") || "Không có nội dung trả về."
