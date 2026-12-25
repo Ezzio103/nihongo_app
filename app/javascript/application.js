@@ -3,6 +3,8 @@
 // Configure Rails UJS / Turbo
 import "@hotwired/turbo-rails"
 import "bootstrap"
+import { studyProgress } from "study_progress"
+window.studyProgress = studyProgress
 
 // ====== AI CHAT FUNCTIONS ======
 let aiChatHistory = [];
@@ -467,18 +469,21 @@ async function updateStar(wordListId, wordId, star) {
 // ====== FLASHCARD ======
 let flashcardIndex = 0;
 let flashcardWords = [];
+let flashcardProgress;
 
 function getCurrentFlashcardWord() {
   return flashcardWords[flashcardIndex] || null;
 }
 
 function initFlashcards(words) {
-  flashcardWords = words;
-  flashcardIndex = 0;
-  showFlashcard();
+  flashcardProgress = studyProgress(words);
+  if (!flashcardProgress) return;
+  flashcardWords = flashcardProgress.words;
+  flashcardIndex = flashcardProgress.index;
+  showFlashcard(flashcardProgress.state.flipped);
 }
 
-function showFlashcard() {
+function showFlashcard(flipped = false) {
   if (flashcardWords.length === 0) return;
 
   const word = flashcardWords[flashcardIndex];
@@ -511,20 +516,22 @@ function showFlashcard() {
     }
   }
 
-  // Reset flip
-  const card = document.getElementById('flashcard');
-  if (card) card.classList.remove('flipped');
+  document.getElementById('flashcard').classList.toggle('flipped', flipped);
+  document.getElementById('fcNext').textContent = flashcardIndex === flashcardWords.length - 1 ? 'Hoàn thành' : 'Sau →';
+  flashcardProgress.save(flashcardIndex, { flipped });
 }
 
 function flipCard() {
   const card = document.getElementById('flashcard');
-  if (card) card.classList.toggle('flipped');
+  if (card) flashcardProgress.save(flashcardIndex, { flipped: card.classList.toggle('flipped') });
 }
 
 function nextCard() {
   if (flashcardIndex < flashcardWords.length - 1) {
     flashcardIndex++;
     showFlashcard();
+  } else {
+    flashcardProgress.finish();
   }
 }
 
@@ -710,7 +717,7 @@ window.flipCard = flipCard;
 window.nextCard = nextCard;
 window.prevCard = prevCard;
 window.saveFlashcardNote = saveFlashcardNote;
-window.checkQuizAnswer = checkQuizAnswer;
+window.checkQuizAnswer ||= checkQuizAnswer;
 window.submitTranslation = submitTranslation;
 window.updateSaveButton = updateSaveButton;
 window.openGeminiChat = openAiChat;

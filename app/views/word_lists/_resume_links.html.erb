@@ -1,0 +1,5 @@
+<% { quiz: "trắc nghiệm", flashcards: "Flash Card", practice_translation: "luyện dịch" }.each do |mode, label| %>
+  <%= link_to "Tiếp tục #{label}", url_for(controller: "word_lists", action: mode, id: list.id, only_path: true),
+              hidden: true, class: "btn btn-outline-primary btn-sm mb-2 me-1",
+              data: { turbo: false, resume_key: "study:v1:#{current_user.id}:#{list.id}:#{mode}", label: label } %>
+<% end %>

@@ -1,4 +1,5 @@
 <% content_for(:title, "Trắc nghiệm - #{@word_list.name}") %>
+<%= render "study_status" %>
 
 <div class="row justify-content-center">
   <div class="col-md-8 col-lg-6">
@@ -233,18 +234,18 @@
           return word.word + (word.phonetic ? ' (' + word.phonetic + ')' : '') + ' - ' + word.meaning;
         }
 
-        function startTimer() {
+        function startTimer(state) {
+          questionAnswered = false;
           if (!timerEnabled) return;
 
-          questionAnswered = false;
-          isPaused = false;
+          isPaused = state.paused || false;
           updatePausePlayButton();
-          timeRemaining = timePerQuestion;
+          timeRemaining = state.seconds || timePerQuestion;
           updateTimerDisplay();
 
           clearInterval(timerInterval);
           timerInterval = setInterval(() => {
-            if (!isPaused) {
+            if (!isPaused && !document.hidden) {
               timeRemaining--;
               updateTimerDisplay();
 
@@ -275,6 +276,7 @@
           if (!timerEnabled) return;
 
           isPaused = !isPaused;
+          saveQuestion();
           updatePausePlayButton();
         }
 
@@ -328,6 +330,12 @@
           // Stop ALL timers immediately - question timer and any pending countdowns
           stopTimer();
 
+          quizTotal++;
+          if (selectedId === window.quizCorrectId) quizCorrect++;
+          document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
+          // Commit the answer immediately, even while the explanation is visible.
+          progress.save(quizIndex + 1, { correct: quizCorrect, total: quizTotal });
+
           const buttons = document.querySelectorAll('.quiz-option');
           buttons.forEach(btn => {
             btn.disabled = true;
@@ -372,7 +380,7 @@
 
               // Start countdown interval immediately
               countdownInterval = setInterval(() => {
-                if (!isPaused) {
+                if (!isPaused && !document.hidden) {
                   countdown--;
                   if (countdown > 0) {
                     nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
@@ -394,22 +402,36 @@
           }
         }
 
-        function initQuiz() {
-          <% if @custom_quiz_enabled %>
-          const words = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning, :note]) %>;
-          <% else %>
-          const words = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning]) %>;
-          <% end %>
-          quizWords = shuffleArray([...words]);
-          quizIndex = 0;
-          quizCorrect = 0;
-          quizTotal = 0;
+        let progress;
+        let currentOptions;
+        let currentDirection;
+
+        function initQuiz(restart = false) {
+          if (!restart) {
+            progress = window.studyProgress(<%= raw json_escape(@words.to_json) %>);
+            if (!progress) return;
+          }
+          const resume = progress.resumed && !restart;
+          const state = resume ? progress.state : {};
+          quizWords = resume ? progress.words : shuffleArray(progress.words);
+          quizIndex = resume ? progress.index : 0;
+          quizCorrect = state.correct || 0;
+          quizTotal = state.total || 0;
+          document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
           document.getElementById('quizComplete').classList.add('d-none');
-          document.getElementById('quizAnswers').parentElement.classList.remove('d-none');
-          loadQuizQuestion();
+          document.getElementById('quizAnswers').classList.remove('d-none');
+          loadQuizQuestion(state);
         }
 
-        function loadQuizQuestion() {
+        function saveQuestion() {
+          if (questionAnswered || !currentQuizWord) return;
+          progress.save(quizIndex, {
+            correct: quizCorrect, total: quizTotal, showWord: currentDirection,
+            options: currentOptions, seconds: timeRemaining, paused: isPaused
+          });
+        }
+
+        function loadQuizQuestion(state = {}) {
           if (quizIndex >= quizWords.length) {
             showQuizComplete();
             return;
@@ -419,19 +441,8 @@
           stopTimer();
 
           currentQuizWord = quizWords[quizIndex];
-          <% if @custom_quiz_enabled %>
-          const allWords = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning, :note]) %>;
-          <% else %>
-          const allWords = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning]) %>;
-          <% end %>
-
-          // Determine mode
-          let showWord = true;
-          if (quizMode === 'meaning_to_word') {
-            showWord = false;
-          } else if (quizMode === 'random_mode') {
-            showWord = Math.random() > 0.5;
-          }
+          const showWord = state.showWord ?? (quizMode === 'random_mode' ? Math.random() > 0.5 : quizMode !== 'meaning_to_word');
+          currentDirection = showWord;
 
           const questionLabel = document.getElementById('quizQuestionLabel');
           const questionEl = document.getElementById('quizQuestion');
@@ -452,12 +463,13 @@
             }
           }
 
-          // Generate options
-          let options = [currentQuizWord];
-          let otherWords = allWords.filter(w => w.id !== currentQuizWord.id);
-          otherWords = shuffleArray(otherWords);
-          options = options.concat(otherWords.slice(0, 3));
-          options = shuffleArray(options);
+          const byId = new Map(quizWords.map(word => [word.id, word]));
+          let options = Array.isArray(state.options) && state.options.map(id => byId.get(id));
+          if (!options || options.length !== 4 || !options.every(Boolean) || !options.includes(currentQuizWord)) {
+            const others = shuffleArray(quizWords.filter(word => word !== currentQuizWord));
+            options = shuffleArray([currentQuizWord, ...others.slice(0, 3)]);
+          }
+          currentOptions = options.map(word => word.id);
 
           // Set correct answer
           window.quizCorrectId = currentQuizWord.id;
@@ -484,7 +496,8 @@
           document.getElementById('quizNextBtn').classList.add('d-none');
 
           // Start timer for this question
-          startTimer();
+          startTimer(state);
+          saveQuestion();
         }
 
         function loadNextQuizQuestion() {
@@ -501,12 +514,6 @@
           questionAnswered = true;
           stopTimer();
 
-          quizTotal++;
-          if (selectedId === window.quizCorrectId) {
-            quizCorrect++;
-          }
-          document.getElementById('quizScore').textContent = `Đúng: ${quizCorrect} / ${quizTotal}`;
-
           // Always use showQuizAnswer to properly display custom explanation format
           showQuizAnswer(selectedId, false);
         };
@@ -518,12 +525,14 @@
           const percent = quizTotal > 0 ? Math.round((quizCorrect / quizTotal) * 100) : 0;
           document.getElementById('quizFinalDetail').textContent = `Tỷ lệ đúng: ${percent}%`;
           // Hide question area
-          document.getElementById('quizAnswers').closest('.row').classList.add('d-none');
+          document.getElementById('quizAnswers').classList.add('d-none');
+          document.getElementById('quizNextBtn').classList.add('d-none');
+          document.getElementById('quizProgressBar').style.width = '100%';
         }
 
         function restartQuiz() {
           stopTimer();
-          initQuiz();
+          initQuiz(true);
         }
 
         function openAiChatForQuiz() {
@@ -594,23 +603,17 @@
           }
         };
 
-        // Initialize quiz immediately or wait for app ready
-        // This handles both cases: when app is already ready and when it's still loading
-        function startQuizWhenReady() {
-          if (window._nihongoReady) {
-            // App already ready, start immediately
-            initQuiz();
-          } else {
-            // Wait for app to be ready
-            window.addEventListener('nihongo:ready', function() {
-              initQuiz();
-            }, { once: true });
-          }
-        }
-
-        // Try to start immediately (for most cases)
-        // Use setTimeout to ensure DOM is fully rendered
-        setTimeout(startQuizWhenReady, 0);
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) saveQuestion();
+        });
+        window.addEventListener('pagehide', saveQuestion);
+        document.addEventListener('turbo:before-render', () => {
+          saveQuestion();
+          window.quizCleanup();
+          currentQuizWord = null;
+        }, { once: true });
+        if (window._nihongoReady) initQuiz();
+        else window.addEventListener('nihongo:ready', () => initQuiz(), { once: true });
       </script>
     <% end %>
   </div>

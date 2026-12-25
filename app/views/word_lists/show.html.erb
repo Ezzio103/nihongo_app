@@ -15,6 +15,8 @@
   </div>
 </div>
 
+<%= render "resume_links", list: @word_list %>
+
 <!-- Action Buttons -->
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-body">
@@ -41,13 +43,13 @@
         filter_params[:range_to] = params[:range_to] if params[:range_to].present?
       %>
       <%= button_to "Xáo trộn", shuffle_word_list_path(@word_list), method: :post, class: "btn btn-outline-warning btn-sm", form_class: "d-inline" %>
-      <%= link_to flashcards_word_list_path(@word_list, **filter_params), class: "btn btn-success btn-sm" do %>
+      <%= link_to flashcards_word_list_path(@word_list, **filter_params, new_session: 1), data: { turbo: false }, class: "btn btn-success btn-sm" do %>
         Flash Card
       <% end %>
-      <%= link_to quiz_word_list_path(@word_list, **filter_params), class: "btn btn-info btn-sm text-white" do %>
+      <%= link_to quiz_word_list_path(@word_list, **filter_params, new_session: 1), data: { turbo: false }, class: "btn btn-info btn-sm text-white" do %>
         Trắc nghiệm
       <% end %>
-      <%= link_to practice_translation_word_list_path(@word_list, **filter_params), class: "btn btn-secondary btn-sm" do %>
+      <%= link_to practice_translation_word_list_path(@word_list, **filter_params, new_session: 1), data: { turbo: false }, class: "btn btn-secondary btn-sm" do %>
         Luyện dịch
       <% end %>
       <%= link_to review_session_word_list_path(@word_list, **filter_params), class: "btn btn-warning btn-sm" do %>

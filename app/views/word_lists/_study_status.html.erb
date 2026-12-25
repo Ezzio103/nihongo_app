@@ -1,0 +1,7 @@
+<% content_for :head do %>
+  <meta name="turbo-visit-control" content="reload">
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<p id="studyStatus" class="text-muted small text-center" role="status"
+   data-key="study:v1:<%= current_user.id %>:<%= @word_list.id %>:<%= action_name %>"
+   data-back="<%= word_list_path(@word_list) %>">Tự lưu tiến độ trên trình duyệt này</p>

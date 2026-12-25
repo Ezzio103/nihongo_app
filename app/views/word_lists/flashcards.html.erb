@@ -1,4 +1,5 @@
 <% content_for(:title, "Flash Card - #{@word_list.name}") %>
+<%= render "study_status" %>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h3 class="fw-bold">Flash Card: <%= @word_list.name %></h3>
@@ -39,7 +40,7 @@
       <div class="d-flex justify-content-between align-items-center mt-4">
         <button class="btn btn-outline-secondary" onclick="prevCard()">&#8592; Trước</button>
         <span class="text-muted" id="fcCounter">1 / 1</span>
-        <button class="btn btn-outline-secondary" onclick="nextCard()">Sau &#8594;</button>
+        <button class="btn btn-outline-secondary" id="fcNext" onclick="nextCard()">Sau &#8594;</button>
       </div>
 
       <!-- AI & Note Actions -->
@@ -70,7 +71,7 @@
       if (word) openAiChat(word.word, word.phonetic, word.meaning, word.id, word.word_list_id);
     }
     // Gọi trực tiếp thay vì DOMContentLoaded (Turbo thay thế body, DOMContentLoaded không fire lại)
-    const words = <%= raw @words.to_json(only: [:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id]) %>;
+    const words = <%= raw json_escape(@words.to_json) %>;
     // Wait for application.js module to load (may not be ready on first page load)
     if (window._nihongoReady) {
       initFlashcards(words);

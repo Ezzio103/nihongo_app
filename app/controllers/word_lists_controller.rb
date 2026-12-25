@@ -185,11 +185,7 @@ class WordListsController < ApplicationController
   # GET /word_lists/:id/flashcards
   def flashcards
     @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note, :star, :word_type, :word_list_id, :display_order)
-    @words = @words.by_star(params[:star]) if params[:star].present?
-    @words = @words.by_type(params[:word_type]) if params[:word_type].present?
-    @words = apply_sort(@words)
-    @words = @words.load
-    @words = apply_range(@words)
+    @words = study_words(@words)
 
     respond_to do |format|
       format.html
@@ -205,11 +201,7 @@ class WordListsController < ApplicationController
     else
       @words = @word_list.words.select(:id, :word, :phonetic, :meaning)
     end
-
-    @words = @words.by_star(params[:star]) if params[:star].present?
-    @words = apply_sort(@words)
-    @words = @words.load
-    @words = apply_range(@words)
+    @words = study_words(@words)
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for quiz."
@@ -280,9 +272,7 @@ class WordListsController < ApplicationController
   # GET /word_lists/:id/practice_translation
   def practice_translation
     @words = @word_list.words.select(:id, :word, :phonetic, :meaning)
-    @words = apply_sort(@words)
-    @words = @words.load
-    @words = apply_range(@words)
+    @words = study_words(@words)
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for practice."
@@ -300,22 +290,7 @@ class WordListsController < ApplicationController
   def review_session
     # Load all word fields for flexible extraction
     @words = @word_list.words.select(:id, :word, :phonetic, :meaning, :note)
-
-    # Apply filters
-    if params[:q].present?
-      if params[:exclude_search] == "1"
-        @words = @words.search_word_not(params[:q])
-      else
-        @words = @words.search_word(params[:q])
-      end
-    end
-    @words = @words.by_star(params[:star]) if params[:star].present?
-    @words = @words.by_type(params[:word_type]) if params[:word_type].present?
-
-    # Sort
-    @words = apply_sort(@words)
-    @words = @words.load
-    @words = apply_range(@words)
+    @words = study_words(@words)
 
     if @words.empty?
       redirect_to @word_list, alert: "No words available for review."
@@ -423,6 +398,19 @@ class WordListsController < ApplicationController
     return 1 if value.blank?
     star = value.to_i
     star.between?(1, 4) ? star : 1
+  end
+
+  def study_words(words)
+    if params[:q].present?
+      if params[:exclude_search] == "1"
+        words = words.search_word_not(params[:q])
+      else
+        words = words.search_word(params[:q])
+      end
+    end
+    words = words.by_star(params[:star]) if params[:star].present?
+    words = words.by_type(params[:word_type]) if params[:word_type].present?
+    apply_range(apply_sort(words).load)
   end
 
   def apply_sort(scope)
