@@ -4,6 +4,8 @@
 import "@hotwired/turbo-rails"
 import "bootstrap"
 import { studyProgress } from "study_progress"
+import { pronunciation } from "pronunciation"
+window.pronunciation = pronunciation
 window.studyProgress = studyProgress
 
 // ====== AI CHAT FUNCTIONS ======
@@ -445,6 +447,7 @@ function initFlashcards(words) {
 }
 
 function showFlashcard(flipped = false) {
+  pronunciation.stop();
   if (flashcardWords.length === 0) return;
 
   const word = flashcardWords[flashcardIndex];
@@ -472,7 +475,7 @@ function showFlashcard(flipped = false) {
       span.className = `star ${i <= word.star ? 'active' : 'inactive'}`;
       span.textContent = i <= word.star ? '\u2605' : '\u2606';
       span.role = 'button';
-      span.onclick = () => updateFlashcardStar(i);
+      span.onclick = event => { event.stopPropagation(); updateFlashcardStar(i); };
       starContainer.appendChild(span);
     }
   }
@@ -484,7 +487,11 @@ function showFlashcard(flipped = false) {
 
 function flipCard() {
   const card = document.getElementById('flashcard');
-  if (card) flashcardProgress.save(flashcardIndex, { flipped: card.classList.toggle('flipped') });
+  if (!card) return;
+  const flipped = card.classList.toggle('flipped');
+  flashcardProgress.save(flashcardIndex, { flipped });
+  if (flipped) pronunciation.play(getCurrentFlashcardWord(), 'flip');
+  else pronunciation.stop();
 }
 
 function nextCard() {

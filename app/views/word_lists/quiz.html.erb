@@ -77,6 +77,10 @@
 
         <!-- Result Display -->
         <div class="d-none" id="quizResult"></div>
+        <div class="d-none text-center mb-3" id="quizAudio" data-speech-user="<%= current_user.id %>">
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="pronunciation.play(currentQuizWord)">🔊 Nghe lại</button>
+          <span id="speechStatus" class="text-muted small" role="status"></span>
+        </div>
 
         <!-- Action Buttons -->
         <div class="d-flex justify-content-center gap-3">
@@ -380,6 +384,9 @@
             resultDiv.offsetHeight;
           }
 
+          document.getElementById('quizAudio').classList.remove('d-none');
+          pronunciation.play(currentQuizWord, isTimeout ? 'timeout' : 'answer');
+
           // Auto-advance to next question if timer is enabled
           if (timerEnabled) {
             // Show countdown in next button immediately
@@ -392,6 +399,7 @@
               // Start countdown interval immediately
               countdownInterval = setInterval(() => {
                 if (!isPaused && !document.hidden && !document.querySelector('.modal.show')) {
+                  if (countdown <= 1 && pronunciation.busy) return;
                   countdown--;
                   if (countdown > 0) {
                     nextBtn.textContent = `Câu tiếp theo (${countdown}s)`;
@@ -460,6 +468,8 @@
         }
 
         function loadQuizQuestion(state = {}) {
+          pronunciation.stop();
+          document.getElementById('quizAudio').classList.add('d-none');
           if (quizIndex >= quizWords.length) {
             showQuizComplete();
             return;
@@ -592,6 +602,8 @@
             }
             return;
           }
+
+          if (event.target.closest?.('#quizAudio')) return;
 
           // Handle Enter key for next question button
           if (event.key === 'Enter') {

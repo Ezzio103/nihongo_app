@@ -43,6 +43,11 @@
         <button class="btn btn-outline-secondary" id="fcNext" onclick="nextCard()">Sau &#8594;</button>
       </div>
 
+      <div class="text-center mt-3" data-speech-user="<%= current_user.id %>">
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="pronunciation.play(getCurrentFlashcardWord())">🔊 Nghe phát âm</button>
+        <span id="speechStatus" class="text-muted small" role="status"></span>
+      </div>
+
       <!-- AI & Note Actions -->
       <div class="card border-0 shadow-sm mt-4">
         <div class="card-body">

@@ -78,6 +78,9 @@
 
           <hr>
 
+          <%= render "pronunciation" %>
+          <hr>
+
           <!-- Quiz Customizations -->
           <div class="mb-4">
             <h5 class="mb-3">Tùy chỉnh trắc nghiệm</h5>
@@ -154,9 +157,6 @@
     }
   }
 
-  // Initialize on page load
-  document.addEventListener('DOMContentLoaded', function() {
-    toggleTimerSettings();
-    document.getElementById('quiz_timer_enabled').addEventListener('change', toggleTimerSettings);
-  });
+  toggleTimerSettings();
+  document.getElementById('quiz_timer_enabled').addEventListener('change', toggleTimerSettings);
 </script>
