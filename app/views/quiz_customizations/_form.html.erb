@@ -80,11 +80,15 @@
   </div>
 </div>
 
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
 <script>
+(() => {
   // Store rules for each type
-  let questionRules = <%= raw @quiz_customization.question_format.presence || '[]' %>;
-  let answerRules = <%= raw @quiz_customization.answer_format.presence || '[]' %>;
-  let explanationRules = <%= raw @quiz_customization.explanation_format.presence || '[]' %>;
+  let questionRules = <%= raw json_escape(@quiz_customization.question_rules.to_json) %>;
+  let answerRules = <%= raw json_escape(@quiz_customization.answer_rules.to_json) %>;
+  let explanationRules = <%= raw json_escape(@quiz_customization.explanation_rules.to_json) %>;
 
   // Rule counter for unique IDs
   let ruleCounter = 0;
@@ -118,7 +122,7 @@
             <div class="col-md-2">
               <label class="form-label small">Thứ tự</label>
               <input type="number" class="form-control form-control-sm"
-                     min="0" value="${index}"
+                     min="0" value="${Number(index)}"
                      onchange="updateRule('${type}', '${ruleId}', 'index', this.value)">
               <small class="text-muted">0 = tất cả</small>
             </div>
@@ -204,7 +208,7 @@
   function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML.replaceAll('"', '&quot;');
   }
 
   // Initialize existing rules on page load
@@ -216,21 +220,15 @@
 
     // Add ruleId to existing rules and render them
     questionRules.forEach(rule => {
-      if (!rule.ruleId) {
-        rule.ruleId = `question_rule_${ruleCounter++}`;
-      }
+      rule.ruleId = `question_rule_${ruleCounter++}`;
       addRuleDom('question', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker, rule.ruleId);
     });
     answerRules.forEach(rule => {
-      if (!rule.ruleId) {
-        rule.ruleId = `answer_rule_${ruleCounter++}`;
-      }
+      rule.ruleId = `answer_rule_${ruleCounter++}`;
       addRuleDom('answer', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker, rule.ruleId);
     });
     explanationRules.forEach(rule => {
-      if (!rule.ruleId) {
-        rule.ruleId = `explanation_rule_${ruleCounter++}`;
-      }
+      rule.ruleId = `explanation_rule_${ruleCounter++}`;
       addRuleDom('explanation', rule.source_field || 'note', rule.marker, rule.index, rule.include_marker, rule.ruleId);
     });
 
@@ -245,7 +243,7 @@
     if (explanationRules.length === 0) addRule('explanation');
   }
 
-  document.addEventListener('DOMContentLoaded', initializeRules);
-  // Also handle Turbo navigation
-  document.addEventListener('turbo:load', initializeRules);
+  Object.assign(window, { addRule, removeRule, updateRule });
+  initializeRules();
+})();
 </script>

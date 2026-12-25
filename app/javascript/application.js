@@ -588,6 +588,20 @@ window.openTranslationChat = (word, listId, evaluation) => {
   aiChatHistory = [{ role: 'user', content: question }, { role: 'assistant', content: evaluation.feedback }];
 };
 
+// Look up the current table on each keypress, including after Turbo restores a page.
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey ||
+      event.target.closest?.('input, textarea, select, [contenteditable], .modal')) return;
+  document.querySelectorAll('th.review-column[data-keyboard-shortcut]').forEach(header => {
+    if (header.dataset.keyboardShortcut !== event.key) return;
+    event.preventDefault();
+    const hidden = !header.hidden;
+    header.closest('table').querySelectorAll(`[data-column-index="${header.dataset.columnIndex}"]`).forEach(cell => {
+      cell.hidden = hidden;
+    });
+  });
+});
+
 // ====== EVENT LISTENERS ======
 // Dùng turbo:load thay DOMContentLoaded vì Turbo thay thế body khi navigate
 // turbo:load fire cả lần đầu VÀ mỗi lần Turbo navigation

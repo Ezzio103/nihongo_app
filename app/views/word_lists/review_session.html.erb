@@ -70,7 +70,7 @@
                   extracted_text = @review_customization.extract_column_text(word_data, col)
                 %>
                 <td class="review-column" data-column-index="<%= col_idx %>" style="white-space: pre-wrap; word-wrap: break-word;">
-                  <%= simple_format(extracted_text, {}, sanitize: false) %>
+                  <%= simple_format(h(extracted_text)) %>
                 </td>
               <% end %>
             <% else %>
@@ -91,68 +91,6 @@
     </table>
   </div>
 </div>
-
-<script>
-  // Store column visibility state
-  const columnVisibility = {};
-
-  // Initialize all columns as visible
-  document.querySelectorAll('th.review-column').forEach((th) => {
-    const colIndex = th.dataset.columnIndex;
-    columnVisibility[colIndex] = true;
-  });
-
-  // Toggle column visibility
-  function toggleColumn(columnIndex) {
-    const isVisible = columnVisibility[columnIndex];
-    const newVisibility = !isVisible;
-    columnVisibility[columnIndex] = newVisibility;
-
-    // Toggle header
-    const headers = document.querySelectorAll(`th.review-column[data-column-index="${columnIndex}"]`);
-    headers.forEach(th => {
-      th.style.display = newVisibility ? '' : 'none';
-    });
-
-    // Toggle cells
-    const cells = document.querySelectorAll(`td.review-column[data-column-index="${columnIndex}"]`);
-    cells.forEach(td => {
-      td.style.display = newVisibility ? '' : 'none';
-    });
-  }
-
-  // Keyboard event handler
-  document.addEventListener('keydown', (event) => {
-    // Only handle keyboard shortcuts when not typing in an input
-    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
-      return;
-    }
-
-    const key = event.key;
-
-    // Find column with matching keyboard shortcut
-    const headers = document.querySelectorAll('th.review-column[data-keyboard-shortcut]');
-    headers.forEach(th => {
-      const shortcut = th.dataset.keyboardShortcut;
-      if (shortcut && shortcut === key) {
-        const colIndex = th.dataset.columnIndex;
-        toggleColumn(colIndex);
-        event.preventDefault();
-      }
-    });
-  });
-
-  // Show help message on page load
-  <% if @custom_review_enabled && @review_customization %>
-    <% shortcuts = @review_customization.columns.select { |c| c['keyboard_shortcut'].present? } %>
-    <% if shortcuts.any? %>
-      console.log('⌨️ Phím tắt ẩn/hiện cột:');
-      <% shortcuts.each do |col| %>
-        console.log('  <%= col['keyboard_shortcut'] %> = <%= col['name'] %>');
-      <% end %>
-    <% end %>
-  <% end %>
-</script>
 
 <style>
   /* Make columns transition smoothly */

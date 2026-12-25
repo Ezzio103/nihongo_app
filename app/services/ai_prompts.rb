@@ -92,7 +92,8 @@ module AiPrompts
       Nếu không dùng từ đang học, phân biệt bản dịch đúng với việc chưa luyện đúng từ.
       Chỉ rõ điểm cần sửa quan trọng nhất và giải thích ngắn bằng tiếng Việt.
       2. Dựa vào cách dịch của người học, hoàn thiện câu theo hướng họ đang dịch (nếu có thể)
-      3. Cho câu dịch mẫu phù hợp nhất
+      3. Cho một câu mẫu tự nhiên, ưu tiên dùng từ đang học. Nếu bài đã tốt, giữ nguyên hoặc sửa tối thiểu.
+      4. Đọc lại từng cụm trong câu mẫu rồi phiên âm chính xác bằng romaji Hepburn. Dòng phiên âm chỉ dùng chữ Latin, dấu câu và khoảng trắng, không lẫn kanji hay kana.
 
       Format:
       📊 NHẬN XÉT: [đúng/sai/gần đúng + giải thích ngắn]

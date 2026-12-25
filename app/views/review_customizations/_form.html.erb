@@ -46,9 +46,13 @@
   </div>
 </div>
 
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
 <script>
+(() => {
   // Store columns configuration
-  let columnsConfig = <%= raw @review_customization.columns_format.presence || '[]' %>;
+  let columnsConfig = <%= raw json_escape(@review_customization.columns.to_json) %>;
 
   // Rule counter for unique IDs
   let ruleCounter = 0;
@@ -165,7 +169,7 @@
             <div class="col-md-2">
               <label class="form-label small">Thứ tự</label>
               <input type="number" class="form-control form-control-sm"
-                     min="0" value="${rule.index}"
+                     min="0" value="${Number(rule.index)}"
                      onchange="updateRule(${colIndex}, ${ruleIndex}, 'index', this.value)">
             </div>
             <div class="col-md-2">
@@ -244,7 +248,7 @@
   function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML.replaceAll('"', '&quot;');
   }
 
   // Initialize on page load
@@ -266,6 +270,7 @@
     updateHiddenField();
   }
 
-  document.addEventListener('DOMContentLoaded', initializeForm);
-  document.addEventListener('turbo:load', initializeForm);
+  Object.assign(window, { addRule, removeRule, updateRule, updateColumnCount, updateColumnName, updateKeyboardShortcut });
+  initializeForm();
+})();
 </script>

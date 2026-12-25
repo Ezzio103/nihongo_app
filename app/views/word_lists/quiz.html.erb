@@ -129,9 +129,9 @@
         let quizCustomization = null;
         <% if @custom_quiz_enabled %>
         quizCustomization = {
-          questionRules: <%= raw @quiz_customization.question_format %>,
-          answerRules: <%= raw @quiz_customization.answer_format %>,
-          explanationRules: <%= raw @quiz_customization.explanation_format %>
+          questionRules: <%= raw json_escape(@quiz_customization.question_rules.to_json) %>,
+          answerRules: <%= raw json_escape(@quiz_customization.answer_rules.to_json) %>,
+          explanationRules: <%= raw json_escape(@quiz_customization.explanation_rules.to_json) %>
         };
         <% end %>
 
